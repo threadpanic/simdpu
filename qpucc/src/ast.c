@@ -61,3 +61,62 @@ Stmt *new_stmt(StmtKind kind, Pos pos)
     stmt->pos = pos;
     return stmt;
 }
+
+/* A function written out once more, to change it. */
+
+static Expr *copy_expr(const Expr *expr)
+{
+    Expr *copy;
+
+    if (!expr)
+        return NULL;
+    copy = pool_alloc(sizeof *copy);
+    *copy = *expr;
+    copy->left = copy_expr(expr->left);
+    copy->right = copy_expr(expr->right);
+    copy->args = copy_expr(expr->args);
+    copy->next = copy_expr(expr->next);
+    return copy;
+}
+
+static Var *copy_vars(const Var *var)
+{
+    Var *copy;
+
+    if (!var)
+        return NULL;
+    copy = pool_alloc(sizeof *copy);
+    *copy = *var;
+    copy->next = copy_vars(var->next);
+    return copy;
+}
+
+static Stmt *copy_stmts(const Stmt *stmt)
+{
+    Stmt *copy;
+
+    if (!stmt)
+        return NULL;
+    copy = pool_alloc(sizeof *copy);
+    *copy = *stmt;
+    copy->var = copy_vars(stmt->var);
+    copy->place = copy_expr(stmt->place);
+    copy->expr = copy_expr(stmt->expr);
+    copy->args = copy_expr(stmt->args);
+    copy->start = copy_stmts(stmt->start);
+    copy->step = copy_stmts(stmt->step);
+    copy->body = copy_stmts(stmt->body);
+    copy->otherwise = copy_stmts(stmt->otherwise);
+    copy->next = copy_stmts(stmt->next);
+    return copy;
+}
+
+Function *copy_function(const Function *f)
+{
+    Function *copy = pool_alloc(sizeof *copy);
+    *copy = *f;
+    copy->params = copy_vars(f->params);
+    copy->body = copy_stmts(f->body);
+    copy->next = NULL;
+    return copy;
+}

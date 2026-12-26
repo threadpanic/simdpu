@@ -1,0 +1,2 @@
+//error: this has to be an array like int a[3]
+int f(int a[3]) { return a[0]; } bit main() { return f(3) == 1; }

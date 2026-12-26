@@ -1,0 +1,13 @@
+//lanes: 4
+//int: 16
+//input: 7 -7 300 -32768
+//output: 49 49 24464 0 | 3 -3 150 -16384 | 7 -7 0 -8 | 1 -1 0 0
+//status: 0
+int square(int n) { return n * n; }
+int per(int a, int b) { return a / b; }
+bit main() {
+    simd int n = getint();
+    printf("%d | %d | ", square(n), per(n, 2));
+    printf("%d | %d\n", n % 10, 7 / n);
+    return 1;
+}

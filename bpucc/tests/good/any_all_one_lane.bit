@@ -1,0 +1,7 @@
+//output: 1100
+//status: 0
+bit main() {
+    simd bit a = 1;
+    printf("%b%b%b%b", any(a), all(a), any(!a), all(!a));
+    return true;
+}

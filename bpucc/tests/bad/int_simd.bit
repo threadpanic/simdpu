@@ -1,0 +1,2 @@
+//error: this is a simd int, but one int is needed here
+bit main() { simd int a = 1; int b = a; return 1; }

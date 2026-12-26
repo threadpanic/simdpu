@@ -1,0 +1,29 @@
+// Sorts eight numbers. The biggest one rises to the end, then the next, and so on.
+//
+//     echo 3 1 4 1 5 -9 2 6 | ./a.out -int 16
+//
+// A function gets the array itself and not a copy, as in C. So swap and sort
+// change the array of main.
+
+void swap(int a[8], int i, int j) {
+    int old = a[i];
+    a[i] = a[j];
+    a[j] = old;
+}
+
+void sort(int a[8]) {
+    for (int end = 7; end > 0; end--) {
+        for (int i = 0; i < end; i++) {
+            if (a[i] > a[i + 1]) { swap(a, i, i + 1); }
+        }
+    }
+}
+
+void main() {
+    int a[8] = { 0 };
+
+    for (int i = 0; i < 8; i++) { a[i] = getint(); }
+    sort(a);
+    for (int i = 0; i < 8; i++) { printf("%d ", a[i]); }
+    printf("\n");
+}

@@ -1,0 +1,2 @@
+//error: 'f' can end here without returning an int
+int f() { } bit main() { return f() == 0; }

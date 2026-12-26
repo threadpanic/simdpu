@@ -1,0 +1,32 @@
+// simd int: a number in every lane.
+//
+//     echo 3 8 -5 12 | ./a.out -int 16 -simd 4
+//
+// The bits of one number may touch each other, as in + and <<. The lanes never
+// do. Only any and all look at all of them.
+
+// Written for one int. Called with a simd int it runs in every lane.
+int three_times(int n) { return (n << 1) + n; }
+
+bit is_odd(int n) { return any(n && 1); }
+
+// This one has a loop, so it is written for all lanes. They go on together until
+// the last one is ready.
+simd int plus(simd int a, simd int b) {
+    while (any(b)) {
+        simd int carry = (a && b) << 1;
+        a = (a ~~ b) && (a || b);
+        b = carry;
+    }
+    return a;
+}
+
+bit main() {
+    simd int n = getint();
+
+    putint(three_times(n));
+    putint(plus(n, 100));
+    putbit(is_odd(n));
+    putbit(n < 0);
+    return all(plus(n, 100) == n + 100);
+}

@@ -3,6 +3,7 @@
    The ideal machine has exactly the instructions of gates.c:
 
        set0 [q]                  a fresh qbit that is 0
+       qset [q], [x]             a fresh qbit that is what the bit x is
        turn [q], 45.0d           rotate it by an angle (d: degrees, r: radians)
        flip [c], [a], [b]        flip c if a and b are both 1
        look [x], [q]             measure q, the bit x gets the answer
@@ -13,8 +14,36 @@
    'flip' takes any number of inputs, also none. 'turn' can have them too:
    turn [q], 45.0d, [a] only turns q where a is 1.
 
+   The rest is ordinary work, with the instructions of the bit language:
+
+       set [x], [y]              nand [x], [a], [b]   (nor, and, or; not has one)
+       print "text", [a]         arg [x]              (from the command line)
+
+   .int says that there are ints; how wide they are is chosen when it runs. With
+   an i in front (iset, inand, iarg, ...) an instruction works on ints. Only for
+   ints are iadd, isub, imul, idiv, irest, ishl, ishr, iequal, iless and putint.
+
+   .qunsigned says that there are qunsigneds, and their width is chosen then too. An
+   instruction with an i in front works on all digits of one (iset0, iturn, iflip,
+   ilook). These let the digits meet, and always work in place:
+
+       qiset [x], [n]            a fresh one that is what the int n is
+       qiadd [x], [n]            x + n, and n can be a qunsigned too
+       qisub [x], [n]            x - n
+       qimul [x], [a], [n]       x * a % n, and qiunmul is the way back
+       qft [x]                   see Grammar.md
+       width [n], [x]            how many digits
+
+   Behind all but qiset and width can come qbits that decide, as with flip.
+
    .simd says that the program has lanes; how many is chosen when it runs. With
-   a v in front (vset0, vturn, ...) an instruction happens in every lane.
+   a v in front (vset0, vturn, ...) an instruction happens in every lane. Without
+   it, but with a simd input, it asks all lanes together, and in the same way all
+   digits of a qunsigned:
+
+       flip [c], all [a]         flip c if a is 1 in all lanes
+       any [x], [b]              the bit x is 1 if b is 1 in any lane
+       all [x], [b]              the bit x is 1 if b is 1 in all lanes
 
    Real machines have no such 'turn' and 'flip'. They are built here from three
    things: a turn (ry), a phase (rz) and a pair gate (cz). Each machine has its
@@ -58,21 +87,24 @@ static int number_of(const Wire *wire)
 }
 
 static int wide;                /* the instruction works on all lanes */
+static int on_int;              /* and this one on ints, or on all digits */
 
 static void put(const char *name)
 {
-    if (wide)
-        fprintf(out, "    v%-5s ", name);
-    else
-        fprintf(out, "    %-6s ", name);
+    int is_set = strcmp(name, "qset") == 0;     /* and its i comes behind the q */
+
+    fprintf(out, "    %s%s%-*s ", wide ? "v" : "",
+            is_set && on_int ? "qi" : on_int ? "i" : "",
+            6 - wide - on_int - (is_set && on_int),
+            is_set && on_int ? "set" : name);
 }
 
 static void put_wire(const Wire *wire)
 {
     int number;
 
-    if (wire->constant >= 0) {
-        fprintf(out, "%d", wire->constant);
+    if (wire->is_constant) {
+        fprintf(out, "%lld", wire->constant);
         return;
     }
     number = number_of(wire);
@@ -208,21 +240,30 @@ static void turn_with(const Wire *q, double angle, Wire *const *inputs,
     flip_with(q, inputs, count);
 }
 
+/* One qbit that depends on a whole row, or the other way round. */
+static int asks_all(const Gate *gate)
+{
+    for (int i = 0; i < gate->input_count; i++)
+        if (gate->inputs[i]->wide != gate->wide)
+            return 1;
+    return 0;
+}
+
 static Wire *make_helpers(int for_wide)
 {
     int most = 0;
     Wire *made;
 
     for (const Gate *gate = gates; gate; gate = gate->next)
-        if (gate->wide == for_wide && gate->input_count > most)
+        if (gate->wide == for_wide && gate->input_count > most
+            && !asks_all(gate))
             most = gate->input_count;
     if (most < 3)
         return NULL;
     made = pool_alloc((most - 2) * sizeof *made);
     fputs("\n; helpers, for more than two inputs\n", out);
-    wide = for_wide;
+    wide = for_wide == LANES;
     for (int i = 0; i < most - 2; i++) {
-        made[i].constant = -1;
         put("set0");
         put_wire(&made[i]);
         fputc('\n', out);
@@ -237,30 +278,102 @@ static double degrees(const char *angle)
     return *unit == 'r' ? value * 180 / acos(-1) : value;
 }
 
+static void put_text(const char *text)
+{
+    fputc('"', out);
+    for (; *text; text++) {
+        unsigned char c = (unsigned char)*text;
+        if (c == '\n')
+            fputs("\\n", out);
+        else if (c < 32 || c > 126 || c == '"' || c == '\\')
+            fprintf(out, "\\%03o", c);
+        else
+            fputc(c, out);
+    }
+    fputc('"', out);
+}
+
+static const char *operator_name(ExprKind kind)
+{
+    static const char *const names[] = {
+        [EXPR_NAND] = "nand", [EXPR_NOR] = "nor", [EXPR_NOT] = "not",
+        [EXPR_AND] = "and", [EXPR_OR] = "or",
+        [EXPR_ADD] = "add", [EXPR_SUB] = "sub",
+        [EXPR_LEFT] = "shl", [EXPR_RIGHT] = "shr",
+        [EXPR_MUL] = "mul", [EXPR_DIV] = "div", [EXPR_REST] = "rest",
+        [EXPR_EQUAL] = "equal", [EXPR_LESS] = "less"
+    };
+    return names[kind];
+}
+
+/* Does it get an i in front? */
+static int is_about_numbers(const Gate *gate)
+{
+    switch (gate->kind) {
+    case GATE_ARG:
+        return gate->to->is_int;
+    case GATE_SET0:
+    case GATE_SET:
+    case GATE_TURN:
+    case GATE_FLIP:
+        return gate->to->wide == DIGITS;
+    case GATE_LOOK:
+    case GATE_ANY:
+    case GATE_ALL:
+    case GATE_COPY:
+    case GATE_OPERATOR:         /* a comparison too, though it gives a bit */
+        return gate->inputs[0]->is_int || gate->inputs[0]->wide == DIGITS;
+    default:
+        return 0;
+    }
+}
+
 static void put_gate(const Gate *gate)
 {
     int real = machine != MACHINE_IDEAL;
 
-    wide = gate->wide && gate->kind != GATE_JUMP0;
+    wide = gate->wide == LANES && gate->kind != GATE_JUMP0;
+    on_int = is_about_numbers(gate);
     helpers = wide ? wide_helpers : narrow_helpers;
-    if (real && gate->kind == GATE_TURN) {
-        turn_with(gate->to, 2 * degrees(gate->angle), gate->inputs,
-                  gate->input_count);
-        return;
-    }
-    if (real && gate->kind == GATE_FLIP) {
-        flip_with(gate->to, gate->inputs, gate->input_count);
-        return;
+    if (real && (gate->kind == GATE_TURN || gate->kind == GATE_FLIP)) {
+        if (asks_all(gate)) {
+            fputs(gate->wide == DIGITS
+                  ? "    ; a real machine does this one digit at a time\n"
+                  : "    ; a real machine needs a chain of pair gates here, one"
+                    " link for each input\n", out);
+        } else {
+            if (gate->kind == GATE_FLIP)
+                flip_with(gate->to, gate->inputs, gate->input_count);
+            else
+                turn_with(gate->to, 2 * degrees(gate->angle), gate->inputs,
+                          gate->input_count);
+            on_int = 0;
+            return;
+        }
     }
     switch (gate->kind) {
     case GATE_SET0:   put("set0"); break;
+    case GATE_SET:    put("qset"); break;
     case GATE_TURN:   put("turn"); break;
     case GATE_FLIP:   put("flip"); break;
     case GATE_LOOK:   put("look"); break;
     case GATE_PUTBIT: put("putbit"); break;
+    case GATE_ANY:    put("any"); break;
+    case GATE_ALL:    put("all"); break;
     case GATE_JUMP0:  put("jump0"); break;
     case GATE_JUMP:   put("jump"); break;
     case GATE_LABEL:  fprintf(out, ".L%d:\n", gate->label); return;
+    case GATE_QFT: put("qft"); break;
+    case GATE_QADD:   put("qiadd"); break;
+    case GATE_QSUB:   put("qisub"); break;
+    case GATE_QMUL:   put("qimul"); break;
+    case GATE_QUNMUL: put("qiunmul"); break;
+    case GATE_WIDTH:  put("width"); break;
+    case GATE_ARG:    put("arg"); break;
+    case GATE_COPY:   put("set"); break;
+    case GATE_OPERATOR: put(operator_name(gate->operator)); break;
+    case GATE_PUTINT: put("putint"); break;
+    case GATE_PRINT:  put("print"); put_text(gate->format); break;
     }
     if (gate->to)
         put_wire(gate->to);
@@ -269,10 +382,12 @@ static void put_gate(const Gate *gate)
     if (gate->angle)
         fprintf(out, ", %s", gate->angle);
     for (int i = 0; i < gate->input_count; i++) {
-        fputs(", ", out);
+        fputs(gate->kind == GATE_FLIP && !gate->wide && gate->inputs[i]->wide
+              ? ", all " : ", ", out);
         put_wire(gate->inputs[i]);
     }
     fputc('\n', out);
+    on_int = 0;
 }
 
 void list_gates(Machine which, FILE *file)
@@ -281,22 +396,28 @@ void list_gates(Machine which, FILE *file)
         [MACHINE_IDEAL] = "ideal", [MACHINE_IBM] = "ibm",
         [MACHINE_IONQ] = "ionq", [MACHINE_QUANTINUUM] = "quantinuum"
     };
-    int line = 0;
+    int line = 0, undoes = 0;
 
     out = file;
     machine = which;
     fprintf(out, "; machine: %s\n", names[which]);
     if (uses_simd)
         fputs("\n    .simd\n", out);
+    if (uses_int)
+        fputs(uses_simd ? "    .int\n" : "\n    .int\n", out);
+    if (uses_qunsigned)
+        fputs("    .qunsigned\n", out);
     if (which != MACHINE_IDEAL) {
         fputs("; angles are counted as in physics books: twice ours\n", out);
-        narrow_helpers = make_helpers(0);
-        wide_helpers = make_helpers(1);
+        narrow_helpers = make_helpers(ONE);
+        wide_helpers = make_helpers(LANES);
     }
     for (const Gate *gate = gates; gate; gate = gate->next) {
-        if (gate->line != line) {
+        if (gate->line != line || gate->undoes != undoes) {
             line = gate->line;
-            fprintf(out, "\n; line %d: ", line);
+            undoes = gate->undoes;
+            fprintf(out, "\n; line %d%s: ", line,
+                    undoes ? ", clean up" : "");
             put_source_line(line, out);
         }
         put_gate(gate);

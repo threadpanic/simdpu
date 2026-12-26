@@ -1,0 +1,2 @@
+//error: 'a' is an array, so say which place: a[0]
+bit main() { int a[2] = { 1 }; putint(a); return 1; }

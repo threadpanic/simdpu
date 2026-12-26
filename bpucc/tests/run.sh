@@ -3,6 +3,7 @@
 #
 # tests/good/*.bit must compile, run and match the comments at their top:
 #   //lanes: 8       run it with -simd 8 (optional)
+#   //int: 16        run it with -int 16 (optional)
 #   //args: 1 0      parameters for main (optional)
 #   //input: 1 0     what the user types (optional)
 #   //output: 1      what the program prints, all lines joined by spaces
@@ -17,7 +18,7 @@ trap 'rm -rf "$work"' EXIT
 failed=0 count=0
 
 note() { sed -n "s|^//$2: *||p" "$1"; }
-lanes() { note "$1" lanes | sed 's/^/-simd /'; }
+switches() { note "$1" lanes | sed 's/^/-simd /'; note "$1" int | sed 's/^/-int /'; }
 problem() { echo "FAILED $1: $2"; failed=$((failed + 1)); }
 
 check_instructions() {
@@ -27,7 +28,7 @@ check_instructions() {
         bool) others='nand|nor' ;;
         all)  return ;;
     esac
-    ! grep -qE "^ +v?($others) " "$work/listing" \
+    ! grep -qE "^ +v?i?($others) " "$work/listing" \
         || problem "$1" "listing uses what the $2 machine lacks"
 }
 
@@ -40,7 +41,7 @@ for file in tests/good/*.bit; do
             problem "$file" "$(cat "$work/errors")"
             continue
         fi
-        note "$file" input | "$work/program" $(lanes "$file") $(note "$file" args) \
+        note "$file" input | "$work/program" $(switches "$file") $(note "$file" args) \
             > "$work/output" 2> "$work/errors"
         status=$?
         output=$(tr '\n' ' ' < "$work/output" | sed 's/ *$//')
@@ -52,7 +53,7 @@ for file in tests/good/*.bit; do
         "$bpucc" -S -m $machine \
             -o "$work/listing" "$file" || problem "$file" "no listing"
         check_instructions "$file" $machine
-        note "$file" input | "$bitrun" "$work/listing" $(lanes "$file") $(note "$file" args) \
+        note "$file" input | "$bitrun" "$work/listing" $(switches "$file") $(note "$file" args) \
             > "$work/output" 2> "$work/errors"
         status=$?
         output=$(tr '\n' ' ' < "$work/output" | sed 's/ *$//')
@@ -73,7 +74,9 @@ for file in tests/bad/*.bit; do
 done
 
 for file in examples/*.bit; do
-    simd=$(sed -n 's/^ *simd bit .*/-simd 8/p' "$file" | head -1)
+    simd=$(sed -n 's/^ *simd [bi][in]t .*/-simd 8/p' "$file" | head -1)
+    # An int in the program, not in a comment.
+    sed 's|//.*||' "$file" | grep -qw int && simd="$simd -int 16"
     for machine in nand nor bool all; do
         count=$((count + 1))
         "$bpucc" -m $machine -o "$work/program" "$file" \

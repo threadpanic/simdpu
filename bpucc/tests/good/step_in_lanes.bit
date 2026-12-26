@@ -1,0 +1,15 @@
+//int: 8
+//lanes: 3
+//input: 1 2 127
+//output: 1 2 127 | 3 4 -127 | 3 5 -1 | 2 3 -128
+//status: 0
+int next(int n) { n++; return n; }
+int twice(int n) { return n++ + n; }
+bit main() {
+    simd int n = getint();
+    simd int m = n;
+    printf("%d | ", n++);
+    printf("%d | ", ++n);
+    printf("%d | %d\n", twice(m), next(m));
+    return 1;
+}

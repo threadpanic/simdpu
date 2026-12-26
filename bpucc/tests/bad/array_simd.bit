@@ -1,0 +1,2 @@
+//error: there are no simd arrays yet
+bit main() { simd int a[2] = { 1 }; return 1; }

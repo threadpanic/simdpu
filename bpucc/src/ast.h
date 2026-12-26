@@ -7,7 +7,9 @@
 
 typedef struct { int line, column; } Pos;
 
-typedef enum { TYPE_VOID, TYPE_BIT, TYPE_SIMD } Type;
+typedef enum {
+    TYPE_VOID, TYPE_BIT, TYPE_SIMD, TYPE_INT, TYPE_SIMD_INT
+} Type;
 
 /* A declared variable or parameter. The number keeps two variables with
    the same name apart in the generated C. */
@@ -15,7 +17,10 @@ typedef struct Var {
     const char *name;
     Pos pos;
     Type type;
+    long long size;             /* of an array; 0 for anything else */
     int number;
+    int changed_in;             /* the last statement with a ++ or -- of it,
+                                   used by check.c */
     struct Var *next;           /* next parameter */
     struct Var *outer;          /* next variable in scope, used by check.c */
     struct Var *listed;         /* next variable of the same function */
@@ -25,23 +30,38 @@ typedef struct Var {
 typedef struct {
     const Var *var;             /* NULL: not a variable */
     int place;                  /* 0: not an added place */
-    int constant;
+    long long constant;
 } Operand;
 
 typedef enum {
     EXPR_LITERAL, EXPR_NAME, EXPR_CALL,
+    EXPR_INDEX,                     /* a[left] */
+    EXPR_STEP,                      /* ++ or --, 'left' is what it changes */
     EXPR_NAND, EXPR_NOR,            /* ~~ and !! */
-    EXPR_NOT, EXPR_AND, EXPR_OR     /* !, && and || */
+    EXPR_NOT, EXPR_AND, EXPR_OR,    /* !, && and || */
+    EXPR_ADD, EXPR_SUB, EXPR_LEFT, EXPR_RIGHT,  /* + - << >>, on int */
+    EXPR_MUL, EXPR_DIV, EXPR_REST,              /* * / %, on int */
+    EXPR_EQUAL, EXPR_LESS, EXPR_GREATER         /* two ints, one bit */
 } ExprKind;
+
+/* EITHER is a 0 or 1 that can still become both. */
+typedef enum { UNKNOWN, IS_BIT, IS_INT, EITHER } Kind;
 
 typedef struct Expr {
     ExprKind kind;
     Pos pos;
-    int value;                  /* EXPR_LITERAL */
+    long long value;            /* EXPR_LITERAL */
+    Kind kind_of_value;         /* a bit or an int? filled in by check.c */
     int in_lanes;               /* EXPR_CALL: run this one in every lane */
-    int reads_lanes;            /* EXPR_CALL: a getbit() for every lane */
-    const char *name;           /* EXPR_NAME, EXPR_CALL */
-    Var *var;                   /* EXPR_NAME, filled in by check.c */
+    int reads_lanes;            /* EXPR_CALL: a getbit() or getint() for every
+                                   lane */
+    int up, old;                /* EXPR_STEP: ++ or --? is its value the one
+                                   from before, as in i++? */
+    int copied;                 /* EXPR_NAME: a ++ or -- in the same statement
+                                   changes it, so keep what it is now */
+    const char *name;           /* EXPR_NAME, EXPR_CALL, EXPR_INDEX */
+    Var *var;                   /* EXPR_NAME, EXPR_INDEX, filled in by check.c */
+    struct Expr *next_name;     /* used by check.c */
     struct Function *function;  /* EXPR_CALL, filled in by check.c */
     struct Expr *left, *right;  /* all operators; EXPR_NOT has only left */
     struct Expr *args;          /* EXPR_CALL */
@@ -52,13 +72,15 @@ typedef struct Expr {
 typedef struct {
     const char *name;
     Pos pos;
-    Expr *value;
+    Expr *index;                /* a[index] = value, or NULL */
+    Expr *value;                /* for a new array all of them, linked */
+    long long size;             /* of a new array, or 0 */
     Var *var;                   /* filled in by check.c */
 } Assign;
 
 typedef enum {
     STMT_DECLARE, STMT_ASSIGN, STMT_CALL, STMT_RETURN,
-    STMT_IF, STMT_WHILE, STMT_DO, STMT_PRINTF
+    STMT_IF, STMT_WHILE, STMT_DO, STMT_FOR, STMT_STEP, STMT_PRINTF
 } StmtKind;
 
 typedef struct Stmt {
@@ -66,8 +88,9 @@ typedef struct Stmt {
     Pos pos;
     Type type;                  /* DECLARE */
     Assign *assign;             /* DECLARE, ASSIGN */
-    Expr *expr;                 /* CALL, RETURN (or NULL), all conditions */
-    struct Stmt *body;          /* IF, WHILE, DO */
+    Expr *expr;                 /* CALL, STEP, RETURN (or NULL), conditions */
+    struct Stmt *start, *step;  /* FOR */
+    struct Stmt *body;          /* IF, WHILE, DO, FOR */
     struct Stmt *otherwise;     /* IF */
     int has_else;
     const char *format;         /* PRINTF */
@@ -83,7 +106,9 @@ typedef struct Call {
     struct Call *next;
 } Call;
 
-typedef enum { USER_FUNCTION, GETBIT, PUTBIT } FunctionKind;
+typedef enum {
+    USER_FUNCTION, GETBIT, PUTBIT, GETINT, PUTINT, ANY, ALL
+} FunctionKind;
 
 typedef struct Function {
     FunctionKind kind;
@@ -97,6 +122,8 @@ typedef struct Function {
     Call *calls;                /* filled in by check.c */
     int lanes_too;              /* somebody runs it in every lane */
     Pos first_choice;           /* its first if, while or do, or line 0 */
+    Pos first_question;         /* its first any or all, or line 0 */
+    Pos first_array;            /* its first array, or line 0 */
     enum { NEW, OPEN, DONE } visit; /* used by check.c to find recursion */
     struct Function *next;
 } Function;
@@ -117,16 +144,22 @@ __attribute__((format(printf, 2, 3)))
 void error_at(Pos pos, const char *format, ...);
 extern int error_count;
 extern int uses_simd;           /* the word simd is in the program */
+extern int uses_int;            /* and so is a number */
 
 /* check.c: the rules a grammar does not express. */
 Function *find_function(Function *program, const char *name);
 void check_program(Function *program);
 
-/* A function for plain bits also takes simd bits, and then it runs in every
-   lane: all bits in it are simd. emit.c and listing.c write such a function
+/* A function for plain values also takes simd values, and then it runs in every
+   lane: all values in it are simd. emit.c and listing.c write such a function
    once more for that. 'in_lanes' says whether we are inside such a copy. */
 int call_in_lanes(const Expr *call, int in_lanes);  /* calls it such a copy? */
 int is_simd(const Expr *expr, int in_lanes);        /* is its value simd? */
+int wants_simd(const Expr *call, const Var *param, int in_lanes);
+int is_simd_type(Type type);
+int is_int_type(Type type);
+int reads(const Function *f);       /* getbit or getint */
+int asks_bits(const Expr *call);    /* an any or all about the bits of an int */
 
 /* emit.c: write a checked program as C, for one of four machines. They differ
    in the operators they have as an instruction: only nand, only nor, the three

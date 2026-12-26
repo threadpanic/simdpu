@@ -1,3 +1,3 @@
-//error: 'f' ends without returning a qbit
+//error: 'f' can end here without returning a qbit
 qbit f() { }
 void main() { f(); }

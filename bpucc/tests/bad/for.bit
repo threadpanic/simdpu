@@ -1,2 +1,0 @@
-//error: there is no 'for' here, use 'while'
-bit main() { bit a = 1; for (a = 1; a; a = 0) { } return 1; }

@@ -1,0 +1,3 @@
+//error: 'any' is built in already
+bit any(bit a) { return a; }
+bit main() { return any(1); }

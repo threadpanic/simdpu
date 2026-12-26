@@ -1,0 +1,2 @@
+//error: 'f' has an array on line 2, so it cannot run in every lane
+int f(int n) { int a[2] = { 1 }; return a[0] + n; } bit main() { simd int n = 0; putint(f(n)); return 1; }

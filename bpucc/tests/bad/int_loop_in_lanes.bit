@@ -1,0 +1,2 @@
+//error: 'f' has an 'if' or a loop on line 2
+int f(int n) { while (n > 9) { n = n - 9; } return n; } bit main() { simd int n = getint(); putint(f(n)); return 1; }

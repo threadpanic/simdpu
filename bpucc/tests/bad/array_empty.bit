@@ -1,0 +1,2 @@
+//error: an array has 1 to 1000000 places
+bit main() { bit a[0] = { 1 }; return 1; }

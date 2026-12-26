@@ -1,0 +1,2 @@
+//error: this is a simd int, but one int is needed here
+bit main() { int a[2] = { 1 }; simd int n = 0; putint(a[n]); return 1; }

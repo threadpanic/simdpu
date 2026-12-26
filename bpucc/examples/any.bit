@@ -1,0 +1,16 @@
+// any and all: one answer from all lanes. Are two rows the same? Run it with
+//
+//     echo 11001010 11001110 | ./a.out -simd 8
+
+bit same(bit a, bit b) { return (a && b) || (a !! b); }
+
+bit main() {
+    simd bit a = getbit();
+    simd bit b = getbit();
+    simd bit s = same(a, b);
+
+    printf("%b\n", s);
+    printf("the same in all lanes: %b\n", all(s));
+    printf("the same in any lane:  %b\n", any(s));
+    return all(s);
+}

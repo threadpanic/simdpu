@@ -1,0 +1,24 @@
+//int: 8
+//input: 9
+//output: 3 1 4 0 0 | 0110 | 9 2 | 5 5 | 1 2
+//status: 0
+// The places without a value are 0, each time that the declaration is reached.
+void put(int a[5], bit b[4]) { a[0] = getint(); b[3] = 1; }
+bit main() {
+    int a[5] = { 3, 1, 4 };
+    bit b[4] = { 0, 1, 1 };
+    printf("%d %d %d %d %d | ", a[0], a[1], a[2], a[3], a[4]);
+    printf("%b%b%b%b | ", b[0], b[1], b[2], b[3]);
+    put(a, b);
+    a[a[1]] = 1 + 1;
+    printf("%d %d | ", a[0], a[1]);
+    for (int i = 0; i < 2; i++) {
+        int c[2] = { 5 };
+        printf("%d ", c[0] + c[1]);
+        c[1] = 7;
+    }
+    a[2] = 1;
+    a[2]++;
+    printf("| %d %d\n", --a[2], ++a[2]);
+    return 1;
+}

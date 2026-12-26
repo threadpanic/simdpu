@@ -11,6 +11,7 @@
 static int column = 1;
 
 static void advance(void);
+static int number_token(void);
 static int string_token(void);
 
 #define YY_USER_ACTION advance();
@@ -21,17 +22,22 @@ static int string_token(void);
 %%
 
 "bit"           { return BIT; }
+"int"           { uses_int = 1; return INT; }
 "void"          { return VOID; }
 "simd"          { uses_simd = 1; return SIMD; }
 "return"        { return RETURN; }
 "if"            { return IF; }
 "else"          { return ELSE; }
 "while"         { return WHILE; }
+"for"           { return FOR; }
 "do"            { return DO; }
 "printf"        { return PRINTF; }
 
-"0"|"false"     { yylval.value = 0; return LITERAL; }
-"1"|"true"      { yylval.value = 1; return LITERAL; }
+"false"         { yylval.value = 0; return LITERAL; }
+"true"          { yylval.value = 1; return LITERAL; }
+
+"++"            { return PLUS_PLUS; }
+"--"            { return MINUS_MINUS; }
 
 "~~"            { return NAND; }
 "!!"            { return NOR; }
@@ -39,18 +45,17 @@ static int string_token(void);
 "!"             { return NOT; }
 "&&"            { return AND; }
 "||"            { return OR; }
-[(){},;=]       { return yytext[0]; }
+"=="            { return EQUAL; }
+"!="            { return UNEQUAL; }
+"<="            { return AT_MOST; }
+">="            { return AT_LEAST; }
+"<<"            { return LEFT; }
+">>"            { return RIGHT; }
+[][(){},;=+*/%<>-] { return yytext[0]; }
 
-"for"           {
+"char"          {
         error_at((Pos){ yylloc.first_line, yylloc.first_column },
-                 "there is no 'for' here, use 'while'");
-        return YYerror;
-    }
-
-"int"|"char"    {
-        error_at((Pos){ yylloc.first_line, yylloc.first_column },
-                 "there is no '%s' here, 'bit' is the only type of value",
-                 yytext);
+                 "there is no 'char' here, only 'bit' and 'int'");
         return YYerror;
     }
 
@@ -59,11 +64,7 @@ static int string_token(void);
         return NAME;
     }
 
-[0-9][a-zA-Z0-9_]*      {
-        error_at((Pos){ yylloc.first_line, yylloc.first_column },
-                 "'%s' is not a bit, only 0 and 1 are", yytext);
-        return YYerror;
-    }
+[0-9][a-zA-Z0-9_]*      { return number_token(); }
 
 \"([^"\\\n]|\\.)*\"     { return string_token(); }
 
@@ -124,6 +125,37 @@ static int digit_value(char c)
     if (c >= 'A' && c <= 'F')
         return c - 'A' + 10;
     return 99;
+}
+
+/* 42, 0x2a or 0b101010, up to 64 bits. In C a number like 010 is in base eight,
+   which nobody expects, so that is an error. */
+static int number_token(void)
+{
+    const char *digits = yytext;
+    unsigned long long value = 0;
+    int base = 10;
+
+    if (digits[0] == '0' && (digits[1] == 'x' || digits[1] == 'b')) {
+        base = digits[1] == 'x' ? 16 : 2;
+        digits += 2;
+    }
+    if (!*digits || (base == 10 && digits[0] == '0' && digits[1]))
+        base = 0;
+    for (; base && *digits; digits++) {
+        int digit = digit_value(*digits);
+        if (digit >= base || value > (~0ull - digit) / base)
+            base = 0;
+        else
+            value = value * base + digit;
+    }
+    if (!base) {
+        error_at((Pos){ yylloc.first_line, yylloc.first_column },
+                 "'%s' is not a number; write 42, 0x2a or 0b101010, with at"
+                 " most 64 bits", yytext);
+        return YYerror;
+    }
+    yylval.number = (long long)value;
+    return NUMBER;
 }
 
 /* Replace the escapes of C (\n, \", \033, \x1b, ...) by what they mean. */

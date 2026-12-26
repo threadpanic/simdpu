@@ -1,0 +1,2 @@
+//error: 'i' is used but not declared
+bit main() { for (int i = 0; i < 3; i++) { } putint(i); return 1; }

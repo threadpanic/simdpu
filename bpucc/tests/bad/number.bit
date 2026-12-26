@@ -1,2 +1,2 @@
-//error: '0x2F' is not a bit
-bit main() { bit b = 0x2F; return 1; }
+//error: '010' is not a number
+bit main() { int n = 010; return 1; }

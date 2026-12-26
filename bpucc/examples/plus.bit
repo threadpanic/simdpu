@@ -1,0 +1,26 @@
+// Adding without +, the way you do it on paper, but for all columns at once.
+//
+//     ./a.out -int 8 90 45
+//
+// Where both numbers have a 1, there is a 1 to carry. It goes one place to the
+// left, and is added there in the next round. When nothing is left to carry,
+// a is the answer.
+
+int xor(int a, int b) { return (a ~~ b) && (a || b); }
+
+int plus(int a, int b) {
+    while (any(b)) {
+        printf("%b\n%b\n\n", a, b);
+        int carry = (a && b) << 1;
+        a = xor(a, b);
+        b = carry;
+    }
+    return a;
+}
+
+bit main(int a, int b) {
+    int sum = plus(a, b);
+    printf("%b\n", sum);
+    printf("%d, and with + it is %d\n", sum, a + b);
+    return sum == a + b;
+}

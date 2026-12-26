@@ -1,0 +1,2 @@
+//error: one side is a bit and the other is an int
+bit main() { int n = getint(); bit b = 1; putint(n && b); return 1; }

@@ -1,0 +1,14 @@
+//int: 8
+//output: 101 011 100 010 | 1 0 1 0 | 1 1 0
+//status: 0
+// Numbers have a sign, so 0xff is -1. The answer is a bit.
+bit main() {
+    printf("%b%b%b ", 1 < 2, 2 < 2, 0xff < 0);
+    printf("%b%b%b ", 1 > 2, 2 <= 2, 3 >= 2);
+    printf("%b%b%b ", 5 == 5, 5 != 5, 5 == 6);
+    printf("%b%b%b | ", 2 <= 1, 1 <= 1, 1 >= 2);
+    printf("%b %b %b %b | ", any(2 + 0), any(0 + 0), all(-1), all(0x7f));
+    bit both = 1 < 2 && 2 < 3;
+    printf("%b %b %b\n", both, 256 == 0, 1 == 0);
+    return 1;
+}

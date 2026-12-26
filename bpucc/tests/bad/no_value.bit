@@ -1,2 +1,2 @@
-//error: syntax error, unexpected ';', expecting '='
+//error: syntax error, unexpected ';'
 bit main() { bit b; return 1; }

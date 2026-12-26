@@ -1,0 +1,13 @@
+//int: 32
+//lanes: 3
+//output: 111 7 7 7
+//status: 0
+bit yes(bit a) { return 1; }
+int seven(int n) { return 7; }
+bit main() {
+    simd bit a = 0;
+    simd int n = 0;
+    printf("%b\n", yes(a));
+    printf("%d\n", seven(n));
+    return 1;
+}

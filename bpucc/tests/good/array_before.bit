@@ -1,0 +1,4 @@
+//int: 8
+//output: 1
+//status: 2
+bit main() { bit a[2] = { 1 }; int i = 0; putbit(a[i]); a[--i] = 1; putbit(1); return 1; }

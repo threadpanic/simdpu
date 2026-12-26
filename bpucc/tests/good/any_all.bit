@@ -1,0 +1,10 @@
+//lanes: 4
+//input: 0000 0010 1111 1101
+//output: 00 10 11 10
+//status: 0
+void row(simd bit a) { printf("%b%b ", any(a), all(a)); }
+bit main() {
+    row(getbit()); row(getbit()); row(getbit());
+    row(getbit());
+    return true;
+}

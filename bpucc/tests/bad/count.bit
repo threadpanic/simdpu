@@ -1,2 +1,2 @@
-//error: 'putbit' takes 1 bit, but gets 2
+//error: 'putbit' takes 1 value, but gets 2
 bit main() { putbit(1, 0); return 1; }

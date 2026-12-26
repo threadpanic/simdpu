@@ -1,0 +1,13 @@
+//int: 8
+//args: 100 -3
+//output: 97 103 -100 | -56 -1 | -7 3 | 01100100 11111101 | 01100000 11111101 10011011 10011011 00000010
+//status: 0
+// + and - stay within the width, and the operators work bit by bit.
+bit main(int a, int b) {
+    printf("%d %d %d | ", a + b, a - b, -a);
+    printf("%d %d | ", a + a, 127 + 127 + 1);
+    printf("%d %d | ", (0 - 13) >> 1, 13 >> 2);
+    printf("%b %b | ", a, b);
+    printf("%b %b %b %b %b\n", a && 0xf8, a || b, !a, a ~~ b, a !! b);
+    return 1;
+}

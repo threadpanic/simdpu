@@ -1,0 +1,2 @@
+//error: 'f' has an 'if' or a loop on line 2
+int f(int n) { for (int i = 0; i < 3; i++) { n++; } return n; } bit main() { simd int n = 0; putint(f(n)); return 1; }

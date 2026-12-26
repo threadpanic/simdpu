@@ -1,0 +1,13 @@
+//lanes: 70
+//output: 1101 0010 01
+//status: 0
+// Lanes that do not fill their last word, a plain bit, and a loop.
+bit main() {
+    simd bit a = 1;
+    bit b = 0;
+    printf("%b%b%b%b ", any(a), all(a), any(!a), !all(!a));
+    printf("%b%b%b%b ", any(b), all(b), any(1), any(all(!a)));
+    while (any(a)) { a = !a; }
+    printf("%b%b", any(a), !any(a) && all(!a));
+    return !any(a);
+}

@@ -14,7 +14,7 @@
 #include <unistd.h>
 
 int error_count;
-int uses_simd;
+int uses_simd, uses_int;
 static Machine machine = MACHINE_BOOL;
 static const char *source_name;
 
@@ -44,7 +44,8 @@ static void usage(FILE *file)
           "  -h         show this help\n"
           "  -V         show the version\n"
           "The number of lanes of 'simd' is chosen when the program runs:\n"
-          "./a.out -simd 8. Without that there is one lane.\n"
+          "./a.out -simd 8. Without that there is one lane. A program\n"
+          "with 'int' has to be told how many bits that has: ./a.out -int 16.\n"
           "The C compiler is 'cc', or what the variable CC says.\n", file);
 }
 
@@ -134,6 +135,10 @@ int main(int argc, char **argv)
         if (strcmp(argv[i], "-simd") == 0) {
             fputs("bpucc: the number of lanes is for the finished program:"
                   " ./a.out -simd 8\n", stderr);
+            return 1;
+        } else if (strcmp(argv[i], "-int") == 0) {
+            fputs("bpucc: the width of int is for the finished program:"
+                  " ./a.out -int 16\n", stderr);
             return 1;
         }
     /* As with cc, switches may also come after the name of the program. */

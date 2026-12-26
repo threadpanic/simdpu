@@ -1,0 +1,2 @@
+//error: 'main' returns one bit or nothing
+int main() { return 0; }

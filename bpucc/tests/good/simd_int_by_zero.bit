@@ -1,0 +1,7 @@
+//lanes: 3
+//int: 16
+//input: 1 0 2
+//output:
+//status: 2
+// One lane is enough to stop them all.
+bit main() { simd int n = getint(); putint(6 / n); return 1; }

@@ -6,10 +6,14 @@
 #include "ast.h"
 #include "parser.h"
 
+#include <string.h>
+
 static int column = 1;
 
 static void advance(void);
 static Pos here(void);
+static int number_token(void);
+static int string_token(void);
 
 #define YY_USER_ACTION advance();
 %}
@@ -20,34 +24,54 @@ static Pos here(void);
 
 "qbit"          { return QBIT; }
 "bit"           { return BIT; }
+"int"           { uses_int = 1; return INT; }
 "simd"          { uses_simd = 1; return SIMD; }
+"qunsigned"     { uses_int = uses_qunsigned = 1; return QUNSIGNED; }
 "void"          { return VOID; }
 "return"        { return RETURN; }
 "if"            { return IF; }
 "else"          { return ELSE; }
+"while"         { return WHILE; }
+"for"           { return FOR; }
 "watch"         { return WATCH; }
 "do"            { return DO; }
 "turn"          { return TURN; }
 "look"          { return LOOK; }
 "putbit"        { return PUTBIT; }
+"putint"        { return PUTINT; }
+"printf"        { return PRINTF; }
+"any"           { return ANY; }
+"width"         { return WIDTH; }
+"qft"        { return QFT; }
+"all"           { return ALL; }
 
-"0"|"false"     { yylval.value = 0; return LITERAL; }
-"1"|"true"      { yylval.value = 1; return LITERAL; }
+"false"         { yylval.value = 0; return LITERAL; }
+"true"          { yylval.value = 1; return LITERAL; }
+
+"++"            { return PLUS_PLUS; }
+"--"            { return MINUS_MINUS; }
 
 "~~"            { return NAND; }
 "!!"            { return NOR; }
 "!"             { return NOT; }
 "&&"            { return AND; }
 "||"            { return OR; }
-[(){},;=]       { return yytext[0]; }
+"=="            { return EQUAL; }
+"!="            { return UNEQUAL; }
+"<="            { return AT_MOST; }
+">="            { return AT_LEAST; }
+"<<"            { return LEFT; }
+">>"            { return RIGHT; }
+[(){},;=+*/%<>-] { return yytext[0]; }
 
-"while"|"for"   {
-        error_at(here(), "there is no '%s' here, use 'watch'", yytext);
+"qint"          {
+        error_at(here(), "there is no 'qint', but there is a 'qunsigned', which"
+                 " counts from 0");
         return YYerror;
     }
 
-"int"|"char"|"float"|"double"   {
-        error_at(here(), "there is no '%s' here, only 'qbit' and 'bit'",
+"char"|"float"|"double"|"unsigned"  {
+        error_at(here(), "there is no '%s' here, only 'qbit', 'bit' and 'int'",
                  yytext);
         return YYerror;
     }
@@ -62,9 +86,18 @@ static Pos here(void);
         return ANGLE;
     }
 
--?[0-9][a-zA-Z0-9_.]*   {
-        error_at(here(), "'%s' is not 0 or 1, and an angle ends in d"
+[0-9][a-zA-Z0-9_]*      { return number_token(); }
+
+[0-9][a-zA-Z0-9_]*\.[a-zA-Z0-9_.]*  {
+        error_at(here(), "'%s' is not a whole number, and an angle ends in d"
                  " (degrees) or r (radians)", yytext);
+        return YYerror;
+    }
+
+\"([^"\\\n]|\\.)*\"     { return string_token(); }
+
+\"              {
+        error_at(here(), "this string has no closing quote on the same line");
         return YYerror;
     }
 
@@ -111,4 +144,95 @@ static void advance(void)
     }
     yylloc.last_line = yylineno;
     yylloc.last_column = column;
+}
+
+static int digit_value(char c)
+{
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'a' && c <= 'f')
+        return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F')
+        return c - 'A' + 10;
+    return 99;
+}
+
+/* 42, 0x2a or 0b101010, up to 64 bits. In C a number like 010 is in base eight,
+   which nobody expects, so that is an error. */
+static int number_token(void)
+{
+    const char *digits = yytext;
+    unsigned long long value = 0;
+    int base = 10;
+
+    if (digits[0] == '0' && (digits[1] == 'x' || digits[1] == 'b')) {
+        base = digits[1] == 'x' ? 16 : 2;
+        digits += 2;
+    }
+    if (!*digits || (base == 10 && digits[0] == '0' && digits[1]))
+        base = 0;
+    for (; base && *digits; digits++) {
+        int digit = digit_value(*digits);
+        if (digit >= base || value > (~0ull - digit) / base)
+            base = 0;
+        else
+            value = value * base + digit;
+    }
+    if (!base) {
+        error_at(here(),
+                 "'%s' is not a number; write 42, 0x2a or 0b101010, with at"
+                 " most 64 bits", yytext);
+        return YYerror;
+    }
+    yylval.number = (long long)value;
+    return NUMBER;
+}
+
+/* Replace the escapes of C (\n, \", \033, \x1b, ...) by what they mean. */
+static int string_token(void)
+{
+    static const char letters[] = "abfnrtv\\\"'?";
+    static const char meaning[] = "\a\b\f\n\r\t\v\\\"'?";
+    Pos pos = here();
+    char *text = pool_string(yytext + 1, yyleng - 2);
+    const char *in = text, *end = text + yyleng - 2;
+    char *out = text;
+
+    while (in < end) {
+        if (*in == '\0') {
+            error_at(pos, "a string cannot contain a zero byte");
+            return YYerror;
+        }
+        if (*in != '\\') {
+            *out++ = *in++;
+            continue;
+        }
+        in++;
+        const char *letter = *in ? strchr(letters, *in) : NULL;
+        if (letter) {
+            *out++ = meaning[letter - letters];
+            in++;
+            continue;
+        }
+        int value = 0, digits = 0;
+        if (*in == 'x') {
+            for (in++; digit_value(*in) < 16 && value < 256; in++, digits++)
+                value = value * 16 + digit_value(*in);
+        } else {
+            for (; digit_value(*in) < 8 && digits < 3; in++, digits++)
+                value = value * 8 + digit_value(*in);
+        }
+        if (digits == 0) {
+            error_at(pos, "unknown escape in this string: '\\%c'", *in);
+            return YYerror;
+        }
+        if (value == 0 || value > 255) {
+            error_at(pos, "a character code in a string goes from 1 to 255");
+            return YYerror;
+        }
+        *out++ = (char)value;
+    }
+    *out = '\0';
+    yylval.name = text;
+    return STRING;
 }

@@ -1,0 +1,10 @@
+//input: 1 1 1 0 1
+//output: 111 1
+//status: 0
+// for works without int, and then there is no -int.
+bit main() {
+    for (bit b = getbit(); b; b = getbit()) { putbit(b); }
+    bit c = 0;
+    for (c = 1; c; c = 0) { bit b = c; printf(" %b", b); }
+    return 1;
+}

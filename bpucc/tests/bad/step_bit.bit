@@ -1,0 +1,2 @@
+//error: this is a bit, but an int is needed here
+bit main() { bit a = 1; a++; return 1; }

@@ -1,0 +1,11 @@
+//int: 8
+//input: 12 -128   127x
+//output: 12-128127
+//status: 2
+bit main() {
+    putint(getint());
+    putint(getint());
+    putint(getint());
+    putint(getint());
+    return 1;
+}

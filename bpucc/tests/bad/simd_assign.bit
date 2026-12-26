@@ -1,2 +1,2 @@
-//error: this is a simd bit, but 'b' is one bit
+//error: this is a simd bit, but one bit is needed here
 bit main() { simd bit a = 0; bit b = 0; b = a; return 1; }

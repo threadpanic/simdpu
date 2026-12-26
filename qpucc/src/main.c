@@ -15,6 +15,9 @@
 
 int error_count;
 int uses_simd;
+int uses_int;
+int uses_qunsigned;
+int quiet;
 static const char *source_name;
 
 extern const char machine_text[];       /* run.h and run.c, see CMakeLists */
@@ -23,6 +26,8 @@ void error_at(Pos pos, const char *format, ...)
 {
     va_list args;
 
+    if (quiet)
+        return;
     fprintf(stderr, "%s:%d:%d: error: ", source_name, pos.line, pos.column);
     va_start(args, format);
     vfprintf(stderr, format, args);
@@ -44,7 +49,8 @@ static void usage(FILE *file)
           "  -V           show the version\n"
           "The result runs once. With './a.out -n 1000' it runs 1000 times and\n"
           "counts the answers. './a.out -simd 8' gives 'simd' 8 lanes; without\n"
-          "that there is one.\n"
+          "that there is one, './a.out -int 32' gives an int 32 bits, and\n"
+          "'-qunsigned 4' a qunsigned 4 qbits.\n"
           "The C compiler is 'cc', or what the variable CC says.\n", file);
 }
 
@@ -106,13 +112,10 @@ static int write_c(Machine machine, FILE *out)
     fputs("\";\n\n"
           "int main(int argc, char **argv)\n"
           "{\n"
-          "    long times;\n"
-          "    int lanes;\n"
-          "    if (!read_switches(&argc, argv, &times, &lanes) || argc != 1) {\n"
-          "        fprintf(stderr, \"usage: %s [-n times] [-simd lanes]\\n\", argv[0]);\n"
+          "    Switches switches;\n"
+          "    if (!read_switches(&argc, argv, &switches))\n"
           "        return 1;\n"
-          "    }\n"
-          "    return run_listing(listing, argv[0], times, lanes);\n"
+          "    return run_listing(listing, argv[0], &switches, argc - 1, argv + 1);\n"
           "}\n", out);
     fclose(listing);
     return 0;
@@ -178,9 +181,10 @@ int main(int argc, char **argv)
     int machine = MACHINE_IDEAL, only_list = 0, option, result;
 
     for (int i = 1; i < argc; i++)
-        if (strcmp(argv[i], "-simd") == 0) {
-            fputs("qpucc: the number of lanes is for the finished program:"
-                  " ./a.out -simd 8\n", stderr);
+        if (strcmp(argv[i], "-simd") == 0 || strcmp(argv[i], "-int") == 0
+            || strcmp(argv[i], "-qunsigned") == 0) {
+            fprintf(stderr, "qpucc: %s is for the finished program:"
+                    " ./a.out %s 8\n", argv[i], argv[i]);
             return 1;
         }
     /* As with cc, switches may also come after the name of the program. */

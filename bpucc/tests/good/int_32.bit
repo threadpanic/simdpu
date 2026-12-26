@@ -1,0 +1,14 @@
+//int: 32
+//output: 2147483647 -2147483648 -1 32
+//status: 0
+// The usual width.
+bit main() {
+    int n = 1;
+    int count = 0;
+    while (any(n)) {
+        n = n << 1;
+        count = count + 1;
+    }
+    printf("%d %d %d %d\n", 0x7fffffff, 0x7fffffff + 1, 0xffffffff, count);
+    return 1;
+}

@@ -1,0 +1,4 @@
+//output:
+//status: 2
+// A program that uses int has to be told how wide it is.
+bit main() { printf("%d\n", 5); return 1; }

@@ -1,6 +1,6 @@
 /* Writes a program as a list of simple machine instructions, for reading.
 
-   A name between [ ] is a place that holds one bit. [.1], [.2], ... are places
+   A name between [ ] is a place that holds one value. [.1], [.2], ... are places
    the compiler adds. The place on the left gets the answer:
 
        set [x], 0            nand [x], [a], [b]     (also nor, and, or)
@@ -10,9 +10,32 @@
        ret [a]               print "text", [a]
 
    .simd says that there are lanes; how many is chosen when it runs. With a v in
-   front (vnand, vset, ...) an instruction happens in every lane. A plain bit it
-   reads is the same for all lanes. A function that runs in every lane is written once more,
-   as f.simd.
+   front (vnand, vset, ...) an instruction happens in every lane. A plain value it
+   reads is the same for all lanes. A function that runs in every lane is written
+   once more, as f.simd. The other way round, any [x], [a] and all [x], [a] make
+   one bit of all lanes.
+
+   .int says that there are ints; how wide they are is chosen when it runs. With
+   an i in front (inand, iset, ...) an instruction works on ints. Every machine
+   also has these:
+
+       iadd [x], [a], [b]    isub [x], [a], [b]
+       ishl [x], [a], [n]    ishr [x], [a], [n]     (<< and >>)
+       imul [x], [a], [b]    idiv [x], [a], [b]     irest [x], [a], [b]
+       iequal [x], [a], [b]  iless [x], [a], [b]    ([x] is a bit)
+       iany [x], [a]         iall [x], [a]          ([x] is a bit)
+       getint [x]            putint [a]
+
+   An array is a row of places in memory. These carry one of its bits, or with an i
+   in front one of its ints. [i] says which one, counting from 0:
+
+       array [a], 100        100 places, all 0
+       load [x], [a], [i]    store [a], [i], [x]
+
+   A function gets the array itself, and says so: f: int array [a].
+
+   Both letters can go together: viadd adds in every lane. iany asks about all
+   bits of all lanes, and viany gives every lane its own answer.
 
    Which of nand, nor, not, and, or appear depends on the machine. */
 #include "ast.h"
@@ -25,8 +48,9 @@ static Function *current;
 static int place_count, label_count;
 static int in_lanes;            /* writing the copy for all lanes */
 static int wide;                /* the next instruction works on all lanes */
+static int on_int;              /* and on int instead of bit */
 
-static Operand constant(int value)
+static Operand constant(long long value)
 {
     return (Operand){ .constant = value };
 }
@@ -62,13 +86,15 @@ static void put_operand(Operand x)
     } else if (x.place) {
         fprintf(out, "[.%d]", x.place);
     } else {
-        fprintf(out, "%d", x.constant);
+        fprintf(out, "%lld", x.constant);
     }
 }
 
 static void put_name(const char *name)
 {
-    fprintf(out, wide ? "    v%-5s " : "    %-6s ", name);
+    int before = wide + on_int;
+    fprintf(out, "    %s%s%-*s ", wide ? "v" : "", on_int ? "i" : "",
+            6 - before, name);
 }
 
 static void put_unary(const char *name, Operand to, Operand a)
@@ -78,6 +104,13 @@ static void put_unary(const char *name, Operand to, Operand a)
     fputs(", ", out);
     put_operand(a);
     fputc('\n', out);
+}
+
+static void put_unary_int(const char *name, Operand to, Operand a)
+{
+    on_int = 1;
+    put_unary(name, to, a);
+    on_int = 0;
 }
 
 static void put_binary(const char *name, Operand to, Operand a, Operand b)
@@ -120,7 +153,11 @@ static void put_operator(ExprKind kind, Operand to, Operand a, Operand b)
 {
     static const char *const names[] = {
         [EXPR_NAND] = "nand", [EXPR_NOR] = "nor",
-        [EXPR_NOT] = "not", [EXPR_AND] = "and", [EXPR_OR] = "or"
+        [EXPR_NOT] = "not", [EXPR_AND] = "and", [EXPR_OR] = "or",
+        [EXPR_ADD] = "add", [EXPR_SUB] = "sub",
+        [EXPR_LEFT] = "shl", [EXPR_RIGHT] = "shr",
+        [EXPR_MUL] = "mul", [EXPR_DIV] = "div", [EXPR_REST] = "rest",
+        [EXPR_EQUAL] = "equal", [EXPR_LESS] = "less"
     };
     /* On the nor-machine everything is mirrored: 'own' is its instruction,
        'near' is own with a not behind it, 'far' has a not before each input. */
@@ -131,7 +168,11 @@ static void put_operator(ExprKind kind, Operand to, Operand a, Operand b)
         || (machine == MACHINE_BOOL ? kind != EXPR_NAND && kind != EXPR_NOR
                                     : kind == own);
 
-    if (machine == MACHINE_BOOL && !has_it) {
+    if (kind == EXPR_GREATER) {         /* a > b is b < a */
+        put_binary("less", to, b, a);
+    } else if (kind > EXPR_OR) {        /* every machine has these */
+        put_binary(names[kind], to, a, b);
+    } else if (machine == MACHINE_BOOL && !has_it) {
         Operand t = new_place();
         put_binary(kind == EXPR_NAND ? "and" : "or", t, a, b);
         put_unary("not", to, t);
@@ -166,9 +207,23 @@ static void put_call(Expr *call, const Operand *to)
     const char *before = "";
     const Var *param = f->params;
 
-    for (Expr *arg = call->args; arg; arg = arg->next, param = param->next)
-        arg->operand = put_expr(arg, NULL, copy || param->type == TYPE_SIMD);
+    for (Expr *arg = call->args; arg; arg = arg->next, param = param->next) {
+        int simd = wants_simd(call, param, in_lanes);
+        if (param->size) {
+            arg->operand = variable(arg->var);
+            continue;
+        }
+        /* A function that wants simd gets it, also for a plain value. */
+        if (f->kind == USER_FUNCTION && simd && !is_simd(arg, in_lanes)) {
+            arg->operand = new_place();
+            put_expr(arg, &arg->operand, simd);
+        } else {
+            arg->operand = put_expr(arg, NULL, simd);
+        }
+    }
     wide = f->kind != USER_FUNCTION && (copy || call->reads_lanes);
+    on_int = (f->kind == ANY || f->kind == ALL)
+        && call->args->kind_of_value == IS_INT;
     put_name(f->kind == USER_FUNCTION ? "call" : f->name);
     if (to) {
         put_operand(*to);
@@ -184,11 +239,54 @@ static void put_call(Expr *call, const Operand *to)
         before = ", ";
     }
     fputc('\n', out);
+    wide = on_int = 0;
+}
+
+/* An instruction for one place of an array: a load or a store. */
+static void put_place(const char *name, const Var *array, Operand a, Operand b,
+                      Operand c)
+{
+    on_int = is_int_type(array->type);
+    put_binary(name, a, b, c);
+    on_int = 0;
+}
+
+/* ++ or --. With 'wanted' the answer says where its value is. */
+static Operand put_step(Expr *step, int wanted)
+{
+    const Var *var = step->left->var;
+    Operand from = variable(var), to = from, place = from, value = from;
+    int array = step->left->kind == EXPR_INDEX;
+    int simd = is_simd(step->left, in_lanes);
+
+    if (array) {
+        place = put_expr(step->left->left, NULL, 0);
+        from = new_place();
+        to = new_place();
+        put_place("load", var, from, variable(var), place);
+        value = step->old ? from : to;
+    } else if (wanted && step->old) {
+        value = new_place();
+        wide = simd;
+        put_unary_int("set", value, from);
+    }
+    wide = simd;
+    on_int = 1;
+    put_binary(step->up ? "add" : "sub", to, from, constant(1));
+    wide = on_int = 0;
+    if (array) {
+        put_place("store", var, variable(var), place, to);
+    } else if (wanted && !step->old) {
+        value = new_place();
+        wide = simd;
+        put_unary_int("set", value, to);
+    }
     wide = 0;
+    return value;
 }
 
 /* Write what is needed to work out 'expr', and say where the answer is. With
-   'wanted', it is always there. 'simd' says that a simd bit is wanted. */
+   'wanted', it is always there. 'simd' says that simd is wanted. */
 static Operand put_expr(Expr *expr, const Operand *wanted, int simd)
 {
     Operand a, b = constant(0), to;
@@ -198,25 +296,52 @@ static Operand put_expr(Expr *expr, const Operand *wanted, int simd)
     case EXPR_NAME:
         a = expr->kind == EXPR_NAME ? variable(expr->var)
                                     : constant(expr->value);
+        if (!wanted && !expr->copied)
+            return a;
+        if (!wanted) {          /* a ++ is going to change the variable */
+            to = new_place();
+            wide = is_simd(expr, in_lanes);
+            on_int = expr->kind_of_value == IS_INT;
+            put_unary("set", to, a);
+            wide = on_int = 0;
+            return to;
+        }
+        wide = simd;
+        on_int = expr->kind_of_value == IS_INT;
+        put_unary("set", *wanted, a);
+        break;
+    case EXPR_INDEX:
+    case EXPR_STEP:
+        if (expr->kind == EXPR_STEP) {
+            a = put_step(expr, 1);
+        } else {
+            b = put_expr(expr->left, NULL, 0);
+            a = wanted && !simd ? *wanted : new_place();
+            put_place("load", expr->var, a, variable(expr->var), b);
+            if (wanted && !simd)
+                return a;
+        }
         if (!wanted)
             return a;
         wide = simd;
+        on_int = expr->kind_of_value == IS_INT;
         put_unary("set", *wanted, a);
         break;
     case EXPR_CALL:
-        expr->reads_lanes = simd && expr->function->kind == GETBIT;
+        expr->reads_lanes = simd && reads(expr->function);
         to = wanted ? *wanted : new_place();
-        /* A plain answer for a simd bit goes to every lane. */
+        /* A plain answer goes to every lane. */
         if (wanted && simd && !is_simd(expr, in_lanes)) {
             to = new_place();
             put_call(expr, &to);
             wide = 1;
+            on_int = expr->kind_of_value == IS_INT;
             put_unary("set", *wanted, to);
             to = *wanted;
         } else {
             put_call(expr, &to);
         }
-        wide = 0;
+        wide = on_int = 0;
         return to;
     default:
         simd = simd || is_simd(expr, in_lanes);
@@ -225,11 +350,13 @@ static Operand put_expr(Expr *expr, const Operand *wanted, int simd)
             b = put_expr(expr->right, NULL, simd);
         to = wanted ? *wanted : new_place();
         wide = simd;
+        /* A comparison works on int too, though its answer is a bit. */
+        on_int = expr->left->kind_of_value == IS_INT;
         put_operator(expr->kind, to, a, b);
-        wide = 0;
+        wide = on_int = 0;
         return to;
     }
-    wide = 0;
+    wide = on_int = 0;
     return *wanted;
 }
 
@@ -259,6 +386,35 @@ static void put_print(Stmt *stmt)
 
 static int returns_simd;        /* the function being written */
 
+static void put_new_array(Assign *assign)
+{
+    const Var *var = assign->var;
+    int i = 0;
+
+    on_int = is_int_type(var->type);
+    put_unary("array", variable(var), constant(var->size));
+    on_int = 0;
+    for (Expr *value = assign->value; value; value = value->next, i++)
+        if (value->kind != EXPR_LITERAL || value->value != 0)
+            put_place("store", var, variable(var), constant(i),
+                      put_expr(value, NULL, 0));
+}
+
+static void put_new_value(Assign *assign)
+{
+    Operand x = variable(assign->var);
+
+    if (assign->size) {
+        put_new_array(assign);
+    } else if (assign->index) {
+        Operand place = put_expr(assign->index, NULL, 0);
+        put_place("store", assign->var, x, place, put_expr(assign->value, NULL, 0));
+    } else {
+        put_expr(assign->value, &x,
+                 in_lanes || is_simd_type(assign->var->type));
+    }
+}
+
 static void put_statements(Stmt *stmt)
 {
     for (; stmt; stmt = stmt->next) {
@@ -268,9 +424,7 @@ static void put_statements(Stmt *stmt)
         switch (stmt->kind) {
         case STMT_DECLARE:
         case STMT_ASSIGN:
-            x = variable(stmt->assign->var);
-            put_expr(stmt->assign->value, &x,
-                     in_lanes || stmt->assign->var->type == TYPE_SIMD);
+            put_new_value(stmt->assign);
             break;
         case STMT_CALL:
             if (stmt->expr->function->type != TYPE_VOID)
@@ -280,7 +434,16 @@ static void put_statements(Stmt *stmt)
             break;
         case STMT_RETURN:
             if (stmt->expr) {
-                x = put_expr(stmt->expr, NULL, returns_simd);
+                /* A constant does not say that it is an int, and a plain value
+                   not that it is for every lane. A place does. */
+                int plain = returns_simd && !is_simd(stmt->expr, in_lanes);
+                if (plain || (stmt->expr->kind == EXPR_LITERAL
+                              && stmt->expr->kind_of_value == IS_INT)) {
+                    x = new_place();
+                    put_expr(stmt->expr, &x, returns_simd);
+                } else {
+                    x = put_expr(stmt->expr, NULL, returns_simd);
+                }
                 put_name("ret");
                 put_operand(x);
                 fputc('\n', out);
@@ -304,14 +467,20 @@ static void put_statements(Stmt *stmt)
             }
             break;
         case STMT_WHILE:
+        case STMT_FOR:
+            put_statements(stmt->start);
             start = new_label();
             end = new_label();
             put_label(start);
             x = put_expr(stmt->expr, NULL, 0);
             put_jump0(x, end);
             put_statements(stmt->body);
+            put_statements(stmt->step);
             put_jump(start);
             put_label(end);
+            break;
+        case STMT_STEP:
+            put_step(stmt->expr, 0);
             break;
         case STMT_DO:
             start = new_label();
@@ -334,10 +503,12 @@ static void put_function(Function *f)
 {
     current = f;
     place_count = 0;
-    returns_simd = in_lanes || f->type == TYPE_SIMD;
+    returns_simd = in_lanes || is_simd_type(f->type);
     fprintf(out, "\n%s%s:", f->name, in_lanes ? ".simd" : "");
     for (const Var *p = f->params; p; p = p->next) {
         fputs(p == f->params ? " " : ", ", out);
+        fputs(is_int_type(p->type) ? "int " : "", out);
+        fputs(p->size ? "array " : "", out);
         put_operand(variable(p));
     }
     fputc('\n', out);
@@ -359,6 +530,8 @@ void list_program(Function *program, Machine which, FILE *file)
     fprintf(out, "; machine: %s\n", names[which]);
     if (uses_simd)
         fputs("\n    .simd\n", out);
+    if (uses_int)
+        fputs(uses_simd ? "    .int\n" : "\n    .int\n", out);
     for (Function *f = program; f; f = f->next) {
         put_function(f);
         in_lanes = f->lanes_too;

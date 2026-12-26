@@ -1,0 +1,2 @@
+//error: 'a' has only 2 places
+bit main() { bit a[2] = { 1, 0, 1 }; return 1; }

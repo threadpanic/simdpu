@@ -1,0 +1,9 @@
+//int: 64
+//args: -9223372036854775808
+//output: -9223372036854775808 9223372036854775807 -1 -1 1
+//status: 0
+bit main(int lowest) {
+    printf("%d %d %d ", lowest, lowest - 1, lowest >> 63);
+    printf("%d %d\n", 0xffffffffffffffff, 18446744073709551615 == -1);
+    return 1;
+}

@@ -1,0 +1,5 @@
+//int: 32
+//args: 12a
+//output:
+//status: 2
+bit main(int n) { putint(n); return 1; }

@@ -1,0 +1,20 @@
+//lanes: 4
+//int: 16
+//input: 1 -2 300 32767
+//output: 1 -2 300 32767 2 -1 301 -32768 | 0110 1001 | 1 0 0 | 0111 1011 | 4 4 4 4 | 2 -4 600 -2
+//status: 0
+// One number in every lane, and each lane has its own answer.
+bit small(int n) { return n < 100 && any(n); }
+int more(int n) { return n + 1; }
+bit big(int n) { return !small(n); }
+bit main() {
+    simd int n = getint();
+    printf("%d %d | ", n, more(n));
+    printf("%b %b | ", (n && 1) == 0, n > 0 && !(n == 300));
+    printf("%b %b %b | ", any(n), all(n), any(n == 5));
+    printf("%b %b | ", n != 1, big(n) || n == 1);
+    printf("%d | ", more(3) + (n && 0));
+    simd int steps = 1 + (n && 0);
+    printf("%d\n", n << steps);
+    return 1;
+}

@@ -1,0 +1,213 @@
+// What is inside the instructions for int? Here is each of them, made of plain
+// bits.
+//
+//     ./a.out -int 8 90 3
+//
+// 'place' has a single 1, that walks from the lowest place to the highest and
+// then falls off. It is only the clock: x and y are the bits of a and b at that
+// place, and all the work is done on those. The int instructions that you still
+// see only move the clock, or read and write the bit at one place.
+//
+// The program shows each answer next to that of the real instruction.
+
+bit xor(bit x, bit y) { return (x ~~ y) && (x || y); }
+
+int iadd(int a, int b, bit carry) {
+    int sum = 0;
+    int place = 1;
+    while (any(place)) {
+        bit x = any(a && place);
+        bit y = any(b && place);
+        if (xor(xor(x, y), carry)) { sum = sum || place; }
+        carry = (x && y) || (carry && (x || y));
+        place = place << 1;
+    }
+    return sum;
+}
+
+// a - b is a + !b + 1. The 1 comes in as the first carry.
+int isub(int a, int b) { return iadd(a, !b, 1); }
+
+int shift_left_once(int a) {
+    int answer = 0;
+    int place = 1;
+    bit lower = 0;
+    while (any(place)) {
+        if (lower) { answer = answer || place; }
+        lower = any(a && place);
+        place = place << 1;
+    }
+    return answer;
+}
+
+int shift_right_once(int a) {
+    int answer = 0;
+    int place = 1;
+    while (any(place)) {
+        int next = place << 1;
+        bit higher = any(a && next);
+        if (!any(next)) { higher = any(a && place); }   // the sign stays
+        if (higher) { answer = answer || place; }
+        place = next;
+    }
+    return answer;
+}
+
+// After as many steps as there are places, more steps change nothing.
+int ishl(int a, int steps) {
+    int place = 1;
+    while (any(place) && any(steps)) {
+        a = shift_left_once(a);
+        steps = isub(steps, 1);
+        place = place << 1;
+    }
+    return a;
+}
+
+int ishr(int a, int steps) {
+    int place = 1;
+    while (any(place) && any(steps)) {
+        a = shift_right_once(a);
+        steps = isub(steps, 1);
+        place = place << 1;
+    }
+    return a;
+}
+
+bit iequal(int a, int b) {
+    bit same = 1;
+    int place = 1;
+    while (any(place)) {
+        bit x = any(a && place);
+        bit y = any(b && place);
+        same = same && !xor(x, y);
+        place = place << 1;
+    }
+    return same;
+}
+
+// The highest place where they differ decides: there b has the 1. But at the
+// place of the sign a 1 means negative, so there a has it.
+bit iless(int a, int b) {
+    bit less = 0;
+    int place = 1;
+    while (any(place)) {
+        bit x = any(a && place);
+        bit y = any(b && place);
+        int next = place << 1;
+        if (xor(x, y)) {
+            less = y;
+            if (!any(next)) { less = x; }
+        }
+        place = next;
+    }
+    return less;
+}
+
+// On paper: a, moved one place further each time, is added where b has a 1.
+int imul(int a, int b) {
+    int sum = 0;
+    int place = 1;
+    while (any(place)) {
+        bit y = any(b && place);
+        if (y) { sum = iadd(sum, a, 0); }
+        a = shift_left_once(a);
+        place = place << 1;
+    }
+    return sum;
+}
+
+int without_sign(int a) {
+    if (iless(a, 0)) { a = isub(0, a); }
+    return a;
+}
+
+// As iless, but the highest place is not a sign.
+bit below(int a, int b) {
+    bit less = 0;
+    int place = 1;
+    while (any(place)) {
+        bit x = any(a && place);
+        bit y = any(b && place);
+        if (xor(x, y)) { less = y; }
+        place = place << 1;
+    }
+    return less;
+}
+
+// Long division, for idiv and irest. From the highest place down, the next bit of
+// a is written behind what was left. If b fits in that, it is taken out, and the
+// answer gets a 1 there.
+int divide(int a, int b, bit want_rest) {
+    int from = without_sign(a);
+    int by = without_sign(b);
+    int answer = 0;
+    int rest = 0;
+    int top = 1;
+    while (any(top << 1)) { top = top << 1; }
+    int place = 1;
+    while (any(place)) {
+        rest = shift_left_once(rest);
+        if (any(from && top)) { rest = rest || 1; }
+        from = shift_left_once(from);
+        answer = shift_left_once(answer);
+        if (!below(rest, by)) {
+            rest = isub(rest, by);
+            answer = answer || 1;
+        }
+        place = place << 1;
+    }
+    bit minus = xor(iless(a, 0), iless(b, 0));
+    if (want_rest) {
+        answer = rest;
+        minus = iless(a, 0);
+    }
+    if (minus) { answer = isub(0, answer); }
+    return answer;
+}
+
+int idiv(int a, int b)  { return divide(a, b, 0); }
+int irest(int a, int b) { return divide(a, b, 1); }
+
+bit iany(int a) {
+    bit found = 0;
+    int place = 1;
+    while (place != 0) {
+        found = found || ((a && place) != 0);
+        place = place << 1;
+    }
+    return found;
+}
+
+bit iall(int a) {
+    bit full = 1;
+    int place = 1;
+    while (place != 0) {
+        full = full && ((a && place) != 0);
+        place = place << 1;
+    }
+    return full;
+}
+
+bit main(int a, int b) {
+    printf("iadd    %b  %b\n", iadd(a, b, 0), a + b);
+    printf("isub    %b  %b\n", isub(a, b), a - b);
+    printf("ishl    %b  %b\n", ishl(a, b), a << b);
+    printf("ishr    %b  %b\n", ishr(a, b), a >> b);
+    printf("imul    %b  %b\n", imul(a, b), a * b);
+    bit divided = 1;
+    if (b != 0) {
+        printf("idiv    %b  %b\n", idiv(a, b), a / b);
+        printf("irest   %b  %b\n", irest(a, b), a % b);
+        divided = idiv(a, b) == a / b && irest(a, b) == a % b;
+    }
+    printf("iequal  %b  %b\n", iequal(a, b), a == b);
+    printf("iless   %b  %b\n", iless(a, b), a < b);
+    printf("iany    %b  %b\n", iany(a), any(a));
+    printf("iall    %b  %b\n", iall(a), all(a));
+    return iadd(a, b, 0) == a + b && isub(a, b) == a - b
+        && ishl(a, b) == a << b && ishr(a, b) == a >> b
+        && imul(a, b) == a * b && divided
+        && !xor(iequal(a, b), a == b) && !xor(iless(a, b), a < b)
+        && !xor(iany(a), any(a)) && !xor(iall(a), all(a));
+}

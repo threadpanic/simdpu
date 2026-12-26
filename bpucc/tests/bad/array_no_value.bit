@@ -1,0 +1,2 @@
+//error: 'a' has to start with values, like a[3] = { 0 }
+bit main() { int a[3]; return 1; }

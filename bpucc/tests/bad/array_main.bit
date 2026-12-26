@@ -1,0 +1,2 @@
+//error: 'main' takes no array
+bit main(int a[2]) { return 1; }

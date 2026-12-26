@@ -1,0 +1,2 @@
+//error: syntax error, unexpected ++
+bit main() { putint(5++); return 1; }

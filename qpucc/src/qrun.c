@@ -31,15 +31,21 @@ static char *read_text(FILE *file)
 
 int main(int argc, char **argv)
 {
-    long times;
-    int lanes, result;
+    Switches switches;
+    int result;
     FILE *file;
     char *text;
 
-    if (!read_switches(&argc, argv, &times, &lanes) || argc != 2) {
-        fputs("usage: qrun [-n times] [-simd lanes] program.s\n"
+    if (!read_switches(&argc, argv, &switches))
+        return 1;
+    if (argc < 2) {
+        fputs("usage: qrun [-n times] [-simd lanes] [-int bits] [-qunsigned"
+              " qbits]\n"
+              "            program.s [parameters]\n"
               "  -n times     run it that often (1 to 1000000) and count\n"
-              "  -simd lanes  how many lanes it has (1 to 512, or else 1)\n",
+              "  -simd lanes  how many lanes it has (1 to 1024, or else 1)\n"
+              "  -int bits    how many bits an int has (1 to 64)\n"
+              "  -qunsigned qbits  how many qbits a qunsigned has (1 to 20)\n",
               stderr);
         return 1;
     }
@@ -55,7 +61,7 @@ int main(int argc, char **argv)
                 " If it is a program, just run it.\n", argv[1]);
         return 1;
     }
-    result = run_listing(text, argv[1], times, lanes);
+    result = run_listing(text, argv[1], &switches, argc - 2, argv + 2);
     free(text);
     return result;
 }

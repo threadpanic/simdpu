@@ -1,0 +1,14 @@
+//lanes: 2
+//int: 8
+//input: 1 2 10 20
+//output: 9 18 00000001 00000010
+//status: 0
+bit main() {
+    simd int a = 0;
+    simd int b = 0;
+    a = getint();
+    b = getint() - a;
+    putint(b);
+    printf("%b\n", a);
+    return 1;
+}

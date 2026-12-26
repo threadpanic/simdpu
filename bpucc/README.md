@@ -19,7 +19,7 @@ This also makes `bitrun`, which runs a list of instructions from `bpucc -S`.
 - `src/parser.y`: the grammar, in the order of the BNF
 - `src/lexer.l`: names, literals, strings, comments
 - `src/check.c`: the rules a grammar does not express
-- `src/emit.c`: writes the C, and holds `getbit`, `putbit` and the start of `main`
+- `src/emit.c`: writes the C, and holds `getbit`, `getint` and the start of `main`
 - `src/listing.c`: writes the list of instructions for `-S`
 - `src/main.c`: the command `bpucc`
 - `tests/bitrun.c`: the command `bitrun`
@@ -35,9 +35,15 @@ memory a program needs is fixed before it runs.
 - `main` returning `true` becomes exit status 0, which a shell reads as "it
   worked"; `false` becomes 1. (`emit.c`, `emit_c_main`)
 - Parameters of `main` come from the command line: `./program 1 0`, after
-  `-simd 8` if that is there.
+  `-simd 8` and `-int 16` if those are there.
+- A program that uses `int` does not run without `-int`. A constant that is too wide loses its highest
+  bits, but a number that is typed in must fit. (`emit.c`, `int_prologue`)
+- `/` rounds towards 0. Dividing by zero stops the program with exit status 2.
+- An index outside its array stops the program with exit status 2. An array can have
+  up to a million places. (`parser.y`, `array_size`)
+- `>>` copies the sign, and shifting by the width or more leaves nothing else.
 - A function may be used above its definition.
 - Calls happen from left to right, and both sides of every operator always run.
-- A `bit` function that can end without `return` is an error. (`check.c`)
-- `printf` knows `%b` and `%d` for a bit, and `%%`.
+- A `bit` or `int` function that can end without `return` is an error. (`check.c`)
+- `printf` knows `%d` for a number, `%b` for bits, and `%%`.
 - Comments are written as in C: `//` and `/* */`.

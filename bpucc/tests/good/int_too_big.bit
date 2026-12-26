@@ -1,0 +1,5 @@
+//int: 8
+//input: 128
+//output:
+//status: 2
+bit main() { putint(getint()); return 1; }

@@ -1,2 +1,2 @@
-//error: '[' means nothing
+//error: 'a' is used but not declared
 bit main() { bit b = a[0]; return 1; }

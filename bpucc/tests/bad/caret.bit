@@ -1,0 +1,2 @@
+//error: '^' means nothing in this language
+bit main() { return 1 ^ 0; }

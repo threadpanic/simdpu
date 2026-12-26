@@ -1,0 +1,6 @@
+//int: 8
+//output: 6
+//status: 0
+// Twice the same array is one array.
+int f(int a[2], int b[2]) { a[0] = 3; b[0] = b[0] + a[0]; return a[0]; }
+bit main() { int a[2] = { 1, 2 }; putint(f(a, a)); return 1; }

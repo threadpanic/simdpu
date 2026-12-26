@@ -1,0 +1,8 @@
+//int: 1
+//output: -1 0 1 0
+//status: 0
+// One bit is only a sign.
+bit main() {
+    printf("%d %d %b %d\n", 1 + 0, 1 + 1, 1 + 0, 1 << 1);
+    return 1;
+}

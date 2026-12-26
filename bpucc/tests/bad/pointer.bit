@@ -1,2 +1,2 @@
-//error: '*' means nothing
+//error: syntax error, unexpected '*'
 bit main() { bit b = *p; return 1; }

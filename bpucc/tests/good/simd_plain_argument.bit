@@ -1,0 +1,16 @@
+//int: 32
+//lanes: 3
+//input: 101
+//output: 111 101 5 5 5
+//status: 0
+bit first(bit a, bit b) { return a; }
+bit show(simd bit a) { putbit(a); return 1; }
+int first_int(int a, bit b) { return a; }
+bit main() {
+    bit one = 1;
+    simd bit a = getbit();
+    printf("%b\n", first(one, a));
+    show(a);
+    printf("%d\n", first_int(5, a));
+    return 1;
+}

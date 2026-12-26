@@ -1,2 +1,2 @@
-//error: printf wants 2 bits here, but gets 1
+//error: printf wants 2 values here, but gets 1
 bit main() { printf("%b%b", 1); return 1; }
