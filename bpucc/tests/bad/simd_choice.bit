@@ -1,0 +1,4 @@
+//error: 'f' has an 'if' or a loop on line 2, so it cannot run in every lane
+bit f(bit a) { if (a) { return 0; } return 1; }
+bit g(bit a) { return f(a); }
+bit main() { simd bit a = g(0); a = g(a); return 1; }

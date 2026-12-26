@@ -1,0 +1,6 @@
+// A function may be used above its definition.
+//output: 101
+//status: 0
+bit main() { ping(1); return 1; }
+void ping(bit b) { putbit(b); if (b) { pong(b ~~ b); } }
+void pong(bit b) { putbit(b); if (b ~~ b) { putbit(1); } return; }

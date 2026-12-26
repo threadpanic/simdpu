@@ -1,0 +1,4 @@
+build/
+a.out
+examples/*.s
+examples/half

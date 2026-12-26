@@ -1,0 +1,13 @@
+//output: 0110 1001 1
+//status: 0
+//lanes: 4
+//input: 0110
+// All bits in the copy of a function are simd, also in what it calls.
+bit not(bit a) { bit c = 0; c = a ~~ a; return c; }
+bit both(bit a, bit b) { bit n = not(a ~~ b); printf("%b\n", n); return not(n); }
+bit main() {
+    simd bit a = getbit();
+    putbit(both(a, 1));
+    putbit(not(0));
+    return true;
+}

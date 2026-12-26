@@ -1,0 +1,2 @@
+//error: 'main' is void
+void main() { return 1; }

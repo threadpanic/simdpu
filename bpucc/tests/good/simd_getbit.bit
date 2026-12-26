@@ -1,0 +1,15 @@
+//output: 1 0110 1001 0 0110 1
+//status: 0
+//lanes: 4
+//input: 1 0110
+// getbit() gives one bit for every lane where a simd bit is needed.
+void show(bit b) { putbit(b); }
+bit main() {
+    printf("%b\n", getbit());
+    simd bit a = getbit();
+    show(a);
+    printf("%b %b\n", a ~~ 1, 1 ~~ 1);
+    show(a);
+    show(1);
+    return true;
+}

@@ -1,0 +1,49 @@
+// Rule 110: sixteen bits in a row, and one
+// small rule that decides the next row.
+
+bit not(bit a)        { return a ~~ a; }
+bit and(bit a, bit b) { return not(a ~~ b); }
+bit or(bit a, bit b)  { return not(a) ~~ not(b); }
+
+// Will I be on next time?
+bit rule(bit left, bit me, bit right) {
+    return and(or(me, right), and(left, me) ~~ right);
+}
+
+void draw(bit b) {
+    if (b) { printf("#"); } else { printf("."); }
+}
+
+void four(bit a, bit b, bit c, bit d) {
+    draw(a); draw(b); draw(c); draw(d);
+}
+
+bit main() {
+    bit a = 0; bit b = 0; bit c = 0; bit d = 0;
+    bit e = 0; bit f = 0; bit g = 0; bit h = 0;
+    bit i = 0; bit j = 0; bit k = 0; bit l = 0;
+    bit m = 0; bit n = 0; bit o = 0; bit p = 1;
+    bit done = false;
+
+    while (not(done)) {
+        four(a, b, c, d); four(e, f, g, h);
+        four(i, j, k, l); four(m, n, o, p);
+        printf("\n");
+        done = a;    // we reached the left edge
+
+        bit A = rule(0, a, b); bit B = rule(a, b, c);
+        bit C = rule(b, c, d); bit D = rule(c, d, e);
+        bit E = rule(d, e, f); bit F = rule(e, f, g);
+        bit G = rule(f, g, h); bit H = rule(g, h, i);
+        bit I = rule(h, i, j); bit J = rule(i, j, k);
+        bit K = rule(j, k, l); bit L = rule(k, l, m);
+        bit M = rule(l, m, n); bit N = rule(m, n, o);
+        bit O = rule(n, o, p); bit P = rule(o, p, 0);
+
+        a = A; b = B; c = C; d = D;
+        e = E; f = F; g = G; h = H;
+        i = I; j = J; k = K; l = L;
+        m = M; n = N; o = O; p = P;
+    }
+    return true;
+}

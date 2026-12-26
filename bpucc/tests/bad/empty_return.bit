@@ -1,0 +1,2 @@
+//error: 'main' must return a bit
+bit main() { return; }

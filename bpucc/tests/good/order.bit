@@ -1,0 +1,12 @@
+// Calls happen from left to right, and both sides of ~~ always run.
+//output: abcd 0
+//status: 0
+bit a() { printf("a"); return 0; }
+bit b() { printf("b"); return 1; }
+bit c(bit x, bit y) { printf("c"); return x; }
+bit d() { printf("d"); return 1; }
+bit main() {
+    bit r = (c(a(), b()) ~~ 1) ~~ d();
+    printf(" %b\n", r);
+    return 1;
+}

@@ -1,0 +1,61 @@
+// Four machines. Each one has some of the five operators as an instruction and
+// builds the others from those.
+
+// nand-machine: only ~~
+
+bit from_nand_nand(bit a, bit b) { return a ~~ b; }
+
+bit from_nand_not(bit a)         { return a ~~ a; }
+bit from_nand_and(bit a, bit b)  { return from_nand_not(a ~~ b); }
+bit from_nand_or(bit a, bit b)   { return from_nand_not(a) ~~ from_nand_not(b); }
+bit from_nand_nor(bit a, bit b)  { return from_nand_not(from_nand_or(a, b)); }
+
+// nor-machine: only !!
+
+bit from_nor_nor(bit a, bit b)   { return a !! b; }
+
+bit from_nor_not(bit a)          { return a !! a; }
+bit from_nor_or(bit a, bit b)    { return from_nor_not(a !! b); }
+bit from_nor_and(bit a, bit b)   { return from_nor_not(a) !! from_nor_not(b); }
+bit from_nor_nand(bit a, bit b)  { return from_nor_not(from_nor_and(a, b)); }
+
+// bool-machine: !, && and ||
+
+bit from_bool_not(bit a)         { return !a; }
+bit from_bool_and(bit a, bit b)  { return a && b; }
+bit from_bool_or(bit a, bit b)   { return a || b; }
+
+bit from_bool_nand(bit a, bit b) { return !(a && b); }
+bit from_bool_nor(bit a, bit b)  { return !(a || b); }
+
+// all-machine: has all five
+
+bit from_all_not(bit a)          { return !a; }
+bit from_all_and(bit a, bit b)   { return a && b; }
+bit from_all_or(bit a, bit b)    { return a || b; }
+bit from_all_nand(bit a, bit b)  { return a ~~ b; }
+bit from_all_nor(bit a, bit b)   { return a !! b; }
+
+void row(bit a, bit b) {
+    printf("%b %b | ", a, b);
+    printf("%b%b%b%b ", from_nand_not(a), from_nor_not(a),
+                        from_bool_not(a), from_all_not(a));
+    printf("%b%b%b%b ", from_nand_and(a, b), from_nor_and(a, b),
+                        from_bool_and(a, b), from_all_and(a, b));
+    printf("%b%b%b%b ", from_nand_or(a, b), from_nor_or(a, b),
+                        from_bool_or(a, b), from_all_or(a, b));
+    printf("%b%b%b%b ", from_nand_nand(a, b), from_nor_nand(a, b),
+                        from_bool_nand(a, b), from_all_nand(a, b));
+    printf("%b%b%b%b\n", from_nand_nor(a, b), from_nor_nor(a, b),
+                         from_bool_nor(a, b), from_all_nor(a, b));
+}
+
+bit main() {
+    printf("Four answers each: nand, nor, bool, all.\n\n");
+    printf("a b | !a   and  or   nand nor\n");
+    row(0, 0);
+    row(0, 1);
+    row(1, 0);
+    row(1, 1);
+    return true;
+}

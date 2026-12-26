@@ -1,0 +1,12 @@
+// The a on the right of "bit a =" is the outer one.
+//output: 0 1 1
+//status: 0
+bit main() {
+    bit a = 1;
+    if (a) { bit a = a ~~ a; printf("%b ", a); }
+    a = 1;
+    while (a) { a = 0; bit a = 1; printf("%b ", a); }
+    a = 1;
+    printf("%b\n", a);
+    return 1;
+}

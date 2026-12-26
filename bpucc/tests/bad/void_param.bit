@@ -1,0 +1,2 @@
+//error: syntax error, unexpected name
+bit f(void v) { return 1; }

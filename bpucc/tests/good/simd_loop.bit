@@ -1,0 +1,10 @@
+//output: 01 01
+//status: 0
+//lanes: 2
+//input: 01
+bit main() {
+    simd bit a = getbit(); bit go = 1;
+    while (go) { putbit(a); go = go ~~ go; }
+    if (go ~~ go) { putbit(a); }
+    return true;
+}

@@ -1,0 +1,2 @@
+//error: a program needs a function called 'main'
+bit f() { return 1; }

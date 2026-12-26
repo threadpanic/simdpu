@@ -1,0 +1,2 @@
+//error: 'b' is used but not declared
+bit main() { if (1) { bit b = 1; } b = 0; return 1; }

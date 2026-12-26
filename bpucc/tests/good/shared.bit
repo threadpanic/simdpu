@@ -1,0 +1,8 @@
+// Many calls to the same function are fine, also by different roads.
+//output: 111
+//status: 0
+void main() { a(); b(); a(); }
+void a() { b(); }
+void b() { c(); }
+void c() { d(); }
+void d() { putbit(1); }

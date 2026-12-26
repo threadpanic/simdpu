@@ -1,0 +1,2 @@
+//error: this string has no closing quote
+bit main() { printf("oops); return 1; }

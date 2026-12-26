@@ -1,0 +1,2 @@
+//error: 'main' calls itself, and recursion
+bit main() { return main(); }

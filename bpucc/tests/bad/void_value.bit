@@ -1,0 +1,2 @@
+//error: 'putbit' returns nothing
+bit main() { bit b = putbit(1); return 1; }

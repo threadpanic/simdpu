@@ -1,0 +1,2 @@
+//error: '0x2F' is not a bit
+bit main() { bit b = 0x2F; return 1; }

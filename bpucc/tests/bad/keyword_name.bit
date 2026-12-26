@@ -1,0 +1,2 @@
+//error: syntax error, unexpected if
+bit main() { bit if = 1; return 1; }

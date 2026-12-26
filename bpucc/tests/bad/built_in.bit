@@ -1,0 +1,2 @@
+//error: 'getbit' is built in
+bit getbit() { return 1; } bit main() {  return 1; }

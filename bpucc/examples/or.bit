@@ -1,0 +1,12 @@
+bit not(bit b) {
+    return b ~~ b;
+}
+
+bit or(bit a, bit b) {
+    return not(a) ~~ not(b);
+}
+
+bit main(bit a, bit b) {
+    printf("%b or %b = %b\n", a, b, or(a, b));
+    return true;
+}

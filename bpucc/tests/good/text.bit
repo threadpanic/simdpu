@@ -1,0 +1,6 @@
+// Escapes, percent signs and C words as names.
+//output: A"\??/ 100% 1
+//status: 0
+/* a comment
+   of two lines **/
+bit main() { bit double = 1; printf("\x41\"\\\077?/ 100%% %d\n", double); return double; }

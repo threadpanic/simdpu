@@ -1,0 +1,11 @@
+//output: 01 10
+//status: 0
+// Between two values !! is NOR. In front of a value it is ! twice.
+bit main() {
+    putbit(!!0);
+    putbit(!!true);
+    printf("\n");
+    putbit(0 !! 0);
+    putbit(!!1 && (0 !! 1));
+    return true;
+}

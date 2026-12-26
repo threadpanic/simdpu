@@ -1,0 +1,17 @@
+//output: 0101 1111 0000 1010
+//status: 0
+//lanes: 4
+//input: 0101
+bit one() { return 1; }
+simd bit page(bit b) { return b; }
+bit main() {
+    simd bit a = getbit();
+    bit p = 1;
+    putbit((a ~~ p) ~~ p);
+    simd bit b = one();
+    putbit(b);
+    b = 0;
+    putbit(b);
+    putbit(page(a) ~~ one());
+    return true;
+}

@@ -1,0 +1,8 @@
+//output: 1
+//status: 0
+// Without -simd a program has one lane.
+bit main() {
+    simd bit a = 1;
+    putbit(a);
+    return 1;
+}

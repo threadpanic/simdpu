@@ -1,0 +1,2 @@
+//error: 'main' can end here without returning a bit
+bit main() { if (getbit()) { return 1; } }

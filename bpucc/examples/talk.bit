@@ -1,0 +1,17 @@
+// A conversation: the program does not know what you will answer.
+bit not(bit b) {
+    return b ~~ b;
+}
+
+bit main() {
+    bit again = true;
+    while (again) {
+        printf("Give me a bit: ");
+        bit b = getbit();
+        printf("The opposite of %b is %b.\n", b, not(b));
+        printf("Again (1) or stop (0)? ");
+        again = getbit();
+    }
+    printf("Bye!\n");
+    return true;
+}

@@ -1,0 +1,2 @@
+//error: there is no 'int' here
+bit main() { int i = 1; return 1; }

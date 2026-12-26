@@ -1,0 +1,14 @@
+//output: 1110 1000 1100 1010
+//status: 0
+//lanes: 4
+//input: 0 0 1 1 0101
+bit not(bit a) { return a ~~ a; }
+bit main() {
+    simd bit a = getbit();
+    simd bit b = getbit();
+    putbit(a ~~ b);
+    putbit(a !! b);
+    putbit(not(a));
+    putbit(not(b));
+    return true;
+}

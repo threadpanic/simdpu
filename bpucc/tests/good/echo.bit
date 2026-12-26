@@ -1,0 +1,4 @@
+//input: 1 0
+//output: 10
+//status: 0
+void main() { bit a = getbit(); putbit(a); putbit(getbit()); }

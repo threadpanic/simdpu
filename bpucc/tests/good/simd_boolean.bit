@@ -1,0 +1,9 @@
+//output: 0001 0111 1100
+//status: 0
+//lanes: 4
+//input: 0011 0101
+bit main() {
+    simd bit a = getbit(); simd bit b = getbit();
+    putbit(a && b); putbit(a || b); putbit(!a);
+    return true;
+}

@@ -1,0 +1,6 @@
+// Both sides of !! run, from left to right.
+//output: ab 0 0
+//status: 0
+bit a() { printf("a"); return 1; }
+bit b() { printf("b"); return 0; }
+bit main() { bit r = a() !! b(); printf(" %b %b\n", r, (r ~~ 1) !! r ); return 1; }

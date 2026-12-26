@@ -1,0 +1,4 @@
+//args: 1 2
+//output:
+//status: 2
+bit main(bit a, bit b) { putbit(a); return b; }

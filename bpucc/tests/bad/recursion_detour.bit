@@ -1,0 +1,5 @@
+//error: 'f' calls itself through 'h', and recursion
+void main() { f(); }
+void f() { putbit(g(1)); }
+bit g(bit b) { return b ~~ h(); }
+bit h() { f(); return 1; }

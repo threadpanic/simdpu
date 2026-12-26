@@ -1,0 +1,2 @@
+//error: syntax error, unexpected !!
+bit main() { return 0 ~~ 1 !! 0; }

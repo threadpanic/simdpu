@@ -1,0 +1,2 @@
+//error: '*' means nothing
+bit main() { bit b = *p; return 1; }

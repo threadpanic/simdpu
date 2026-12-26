@@ -1,0 +1,2 @@
+//error: there are two functions called 'main'
+bit main() {  return 1; } bit main() {  return 1; }

@@ -1,0 +1,2 @@
+//error: the file ends inside a comment
+bit main() {  return 1; } /* oops

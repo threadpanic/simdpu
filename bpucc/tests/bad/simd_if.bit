@@ -1,0 +1,2 @@
+//error: this is a simd bit, but one bit is needed here
+bit main() { simd bit a = 0; if (a) { } return 1; }

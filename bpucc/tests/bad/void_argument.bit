@@ -1,0 +1,2 @@
+//error: syntax error, unexpected void
+bit main() { f(void); return 1; }

@@ -1,0 +1,67 @@
+// The Boolean operators of C, twice: once from NAND alone and once from NOR
+// alone. The two families are mirror images: exchange 0 and 1, and each
+// "and" becomes an "or".
+
+// From ~~ (NAND: 0 only when both are 1)
+
+bit nand_not(bit a) {
+    return a ~~ a;
+}
+
+bit nand_and(bit a, bit b) {
+    return nand_not(a ~~ b);
+}
+
+bit nand_or(bit a, bit b) {
+    return nand_not(a) ~~ nand_not(b);
+}
+
+// at least one of them, and not both
+bit nand_xor(bit a, bit b) {
+    return nand_and(nand_or(a, b), a ~~ b);
+}
+
+bit nand_same(bit a, bit b) {
+    return nand_not(nand_xor(a, b));
+}
+
+// From !! (NOR: 1 only when both are 0)
+
+bit nor_not(bit a) {
+    return a !! a;
+}
+
+bit nor_and(bit a, bit b) {
+    return nor_not(a) !! nor_not(b);
+}
+
+bit nor_or(bit a, bit b) {
+    return nor_not(a !! b);
+}
+
+// not both, and not neither
+bit nor_xor(bit a, bit b) {
+    return nor_and(a, b) !! (a !! b);
+}
+
+bit nor_same(bit a, bit b) {
+    return nor_not(nor_xor(a, b));
+}
+
+void row(bit a, bit b) {
+    printf("%b %b |  %b%b  %b%b  %b%b  %b%b\n", a, b,
+           nand_and(a, b), nor_and(a, b), nand_or(a, b), nor_or(a, b),
+           nand_xor(a, b), nor_xor(a, b), nand_same(a, b), nor_same(a, b));
+}
+
+bit main() {
+    printf("Each answer twice: first from NAND, then from NOR.\n\n");
+    printf("not 0 = %b%b, not 1 = %b%b\n\n",
+           nand_not(0), nor_not(0), nand_not(1), nor_not(1));
+    printf("a b | and  or xor same\n");
+    row(0, 0);
+    row(0, 1);
+    row(1, 0);
+    row(1, 1);
+    return true;
+}

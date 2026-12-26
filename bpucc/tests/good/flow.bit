@@ -1,0 +1,9 @@
+//output: while1 do else
+//status: 0
+bit main() {
+    bit a = 1;
+    while (a) { printf("while%b ", a); a = a ~~ a; }
+    do { printf("do "); } while (0);
+    if (a) { printf("if\n"); } else { printf("else\n"); }
+    return true;
+}

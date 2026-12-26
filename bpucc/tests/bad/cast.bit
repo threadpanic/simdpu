@@ -1,0 +1,2 @@
+//error: syntax error, unexpected '('
+bit main() { bit b = 1; (void)b; return 1; }

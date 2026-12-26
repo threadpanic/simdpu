@@ -1,0 +1,2 @@
+//error: '[' means nothing
+bit main() { bit b = a[0]; return 1; }

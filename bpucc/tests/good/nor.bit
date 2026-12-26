@@ -1,0 +1,6 @@
+//output: 1 0 0 0
+//status: 0
+bit main(void) {
+    printf("%b %b %b %b\n", 0 !! 0, 0 !! 1, 1 !! 0, 1 !! 1);
+    return true;
+}

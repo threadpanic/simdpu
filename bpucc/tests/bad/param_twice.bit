@@ -1,0 +1,2 @@
+//error: 'a' is already declared
+bit main(bit a) { bit a = 1; return a; }

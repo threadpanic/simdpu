@@ -1,0 +1,8 @@
+// Both sides of && and || always run, from left to right.
+//output: abcd 0 1
+//status: 0
+bit a() { printf("a"); return 0; }
+bit b() { printf("b"); return 1; }
+bit c() { printf("c"); return 1; }
+bit d() { printf("d"); return 0; }
+void main() { bit x = a() && b(); bit y = c() || d(); printf(" %b %b", x, y); }

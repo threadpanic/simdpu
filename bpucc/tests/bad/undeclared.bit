@@ -1,0 +1,2 @@
+//error: 'b' is used but not declared
+bit main() { putbit(b); return 1; }

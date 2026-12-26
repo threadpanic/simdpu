@@ -1,0 +1,2 @@
+//error: there is no 'char' here
+bit main() { char c = 1; return 1; }

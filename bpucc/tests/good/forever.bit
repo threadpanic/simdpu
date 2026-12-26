@@ -1,0 +1,4 @@
+//output: 1
+//status: 0
+bit find() { while (true) { if (1) { return 1; } } }
+bit main() { putbit(find()); return 1; }

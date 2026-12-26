@@ -1,0 +1,2 @@
+//error: syntax error, unexpected string
+bit main() { bit b = "x"; return 1; }
