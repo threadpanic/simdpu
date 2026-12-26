@@ -544,6 +544,39 @@ static void mark_lanes(Function *f, Pos pos)
             mark_lanes(call->callee, pos);
 }
 
+/* How many bits does this number need? 42 is an amount, and an int also has a bit
+   for the sign. 0x2a and 0b101010 say themselves which bits they want. */
+static int bits_needed(const Expr *number)
+{
+    unsigned long long value = (unsigned long long)number->value;
+    int is_amount = number->typed[1] != 'x' && number->typed[1] != 'b';
+    int bits = 0;
+
+    if (is_amount && number->negated && value)
+        value--;                /* -128 is as wide as 127 */
+    for (; value; value >>= 1)
+        bits++;
+    bits += is_amount;
+    return bits ? bits : 1;
+}
+
+/* The width is chosen when the program runs, so all we can do here is to find out
+   which number needs the most. */
+static void make_room(const Expr *number)
+{
+    int bits = bits_needed(number);
+
+    if (bits > 64)
+        error_at(number->pos, "%s does not fit in an int, which has at most 64"
+                 " bits", number->typed);
+    else if (bits >= int_need.bits) {
+        char *typed = pool_alloc(strlen(number->typed) + 2);
+        *typed = '-';
+        strcpy(typed + number->negated, number->typed);
+        int_need = (Need){ bits, typed };
+    }
+}
+
 void check_program(Function *program)
 {
     static Var bit_to_put = { .name = "b", .type = TYPE_BIT };
@@ -593,6 +626,9 @@ void check_program(Function *program)
             if (call->in_lanes)
                 mark_lanes(call->callee, call->pos);
     last->next = NULL;
+    for (const Expr *number = literals; number; number = number->next_literal)
+        if (number->typed && number->kind_of_value == IS_INT)
+            make_room(number);
 
     Function *start = find_function(program, "main");
     if (!start)

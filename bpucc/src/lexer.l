@@ -154,7 +154,8 @@ static int number_token(void)
                  " most 64 bits", yytext);
         return YYerror;
     }
-    yylval.number = (long long)value;
+    yylval.number.value = (long long)value;
+    yylval.number.typed = pool_string(yytext, yyleng);
     return NUMBER;
 }
 

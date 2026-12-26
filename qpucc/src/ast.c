@@ -38,11 +38,17 @@ void pool_free(void)
     }
 }
 
+Expr *literals;
+
 Expr *new_expr(ExprKind kind, Pos pos)
 {
     Expr *expr = pool_alloc(sizeof *expr);
     expr->kind = kind;
     expr->pos = pos;
+    if (kind == EXPR_LITERAL) {
+        expr->next_literal = literals;
+        literals = expr;
+    }
     return expr;
 }
 
@@ -72,6 +78,10 @@ static Expr *copy_expr(const Expr *expr)
         return NULL;
     copy = pool_alloc(sizeof *copy);
     *copy = *expr;
+    if (copy->kind == EXPR_LITERAL) {
+        copy->next_literal = literals;
+        literals = copy;
+    }
     copy->left = copy_expr(expr->left);
     copy->right = copy_expr(expr->right);
     copy->args = copy_expr(expr->args);

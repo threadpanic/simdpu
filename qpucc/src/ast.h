@@ -7,6 +7,12 @@
 
 typedef struct { int line, column; } Pos;
 
+/* A number in the program, and how it was typed: 42, 0x2a or 0b101010. */
+typedef struct { long long value; const char *typed; } Number;
+
+/* How wide something has to be, and the number that needs it. 0: no number. */
+typedef struct { int bits; const char *typed; } Need;
+
 typedef enum {
     TYPE_VOID, TYPE_BIT, TYPE_QBIT, TYPE_SIMD_BIT, TYPE_SIMD_QBIT, TYPE_INT,
     TYPE_QUNSIGNED
@@ -48,6 +54,12 @@ typedef struct Expr {
     int can_be;                 /* the types it can still become, or 0 */
     int in_lanes;               /* EXPR_CALL: run this one in every lane */
     long long value;            /* EXPR_LITERAL */
+    const char *typed;          /* and how it was typed; NULL for true, false,
+                                   and what the compiler added */
+    int negated;                /* there is a - in front of it */
+    struct Expr *next_literal;  /* see 'literals' */
+    int beside_quantum;         /* EXPR_LITERAL: an int next to a qunsigned, that
+                                   has to fit in one */
     int only_bit;               /* EXPR_LITERAL: true or false */
     int up, old;                /* EXPR_STEP: ++ or --? is its value the one
                                    from before, as in i++? */
@@ -120,6 +132,7 @@ char *pool_string(const char *text, size_t length);
 void pool_free(void);
 
 Expr *new_expr(ExprKind kind, Pos pos);
+extern Expr *literals;          /* all of them, the last one first */
 Expr *new_operator(ExprKind kind, Pos pos, Expr *left, Expr *right);
 Stmt *new_stmt(StmtKind kind, Pos pos);
 Function *copy_function(const Function *f);
@@ -134,6 +147,7 @@ extern int quiet;               /* do not print or count them now */
 extern int uses_simd;           /* the word simd is in the program */
 extern int uses_int;            /* and so is a number */
 extern int uses_qunsigned;      /* or one in superposition */
+extern Need int_need, qunsigned_need;   /* filled in by check.c */
 void put_source_line(int number, FILE *out);
 
 /* check.c: the rules a grammar does not express. */

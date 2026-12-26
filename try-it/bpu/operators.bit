@@ -1,0 +1,19 @@
+// NAND and NOR, made from the standard operators.
+
+bit nand(bit a, bit b) { return !(a && b); }
+bit nor(bit a, bit b)  { return !(a || b); }
+
+void row(bit a, bit b) {
+    printf("%b %b |  %b%b   %b%b\n", a, b,
+           a ~~ b, nand(a, b), a !! b, nor(a, b));
+}
+
+bit main() {
+    printf("Each answer twice: first the operator, then the function.\n\n");
+    printf("a b | nand  nor\n");
+    row(0, 0);
+    row(0, 1);
+    row(1, 0);
+    row(1, 1);
+    return true;
+}

@@ -1,0 +1,74 @@
+// All 256 of Wolfram's elementary rules in one program.
+// Give it the rule number as eight bits, highest first:
+//
+//     ./a.out 0 1 1 0 1 1 1 0      rule 110
+//     ./a.out 0 1 0 1 1 0 1 0      rule 90
+//     ./a.out 0 0 0 1 1 1 1 0      rule 30
+
+bit not(bit a)        { return a ~~ a; }
+bit and(bit a, bit b) { return not(a ~~ b); }
+bit or(bit a, bit b)  { return not(a) ~~ not(b); }
+bit xor(bit a, bit b) { return and(or(a, b), a ~~ b); }
+
+// if (c) yes, else no
+bit pick(bit c, bit yes, bit no) {
+    return (c ~~ yes) ~~ (not(c) ~~ no);
+}
+
+void draw(bit b) {
+    if (b) { printf("#"); } else { printf("."); }
+}
+
+bit main(bit n7, bit n6, bit n5, bit n4,
+         bit n3, bit n2, bit n1, bit n0) {
+
+    // the row: sixteen cells, only the last one is on
+    bit a = 0; bit b = 0; bit c = 0; bit d = 0;
+    bit e = 0; bit f = 0; bit g = 0; bit h = 0;
+    bit i = 0; bit j = 0; bit k = 0; bit l = 0;
+    bit m = 0; bit n = 0; bit o = 0; bit p = 1;
+
+    // counts the rows: four bits, so sixteen
+    bit y3 = 0; bit y2 = 0; bit y1 = 0; bit y0 = 0;
+    bit last_row = false;
+
+    do {
+        last_row = and(and(y3, y2), and(y1, y0));
+
+        // counts the cells in this row, also sixteen
+        bit x3 = 0; bit x2 = 0; bit x1 = 0; bit x0 = 0;
+        bit last = false;
+        bit left = 0;
+
+        do {
+            last = and(and(x3, x2), and(x1, x0));
+            bit me = a;
+            bit right = and(b, not(last));
+            draw(me);
+
+            // the three neighbours choose one bit of the rule number
+            bit next = pick(left,
+                pick(me, pick(right, n7, n6), pick(right, n5, n4)),
+                pick(me, pick(right, n3, n2), pick(right, n1, n0)));
+
+            // move the row one place, and put the new cell at the end
+            left = me;
+            a = b; b = c; c = d; d = e;
+            e = f; f = g; g = h; h = i;
+            i = j; j = k; k = l; l = m;
+            m = n; n = o; o = p; p = next;
+
+            x3 = xor(x3, and(x2, and(x1, x0)));
+            x2 = xor(x2, and(x1, x0));
+            x1 = xor(x1, x0);
+            x0 = not(x0);
+        } while (not(last));
+        printf("\n");
+
+        y3 = xor(y3, and(y2, and(y1, y0)));
+        y2 = xor(y2, and(y1, y0));
+        y1 = xor(y1, y0);
+        y0 = not(y0);
+    } while (not(last_row));
+    return true;
+}

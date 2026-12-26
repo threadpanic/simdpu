@@ -1,0 +1,8 @@
+//int: 8
+//output: 127 -128 -1 -128 127
+//status: 0
+// An amount leaves room for the sign. A number in base 16 or 2 says which bits it
+// wants, and may use them all.
+void main() {
+    printf("%d %d %d %d %d\n", 127, -128, 0xff, 0b10000000, 0x07f);
+}

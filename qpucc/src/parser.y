@@ -31,7 +31,7 @@ extern Function *program;       /* what yyparse() found */
 %union {
     int value;
     const char *name;
-    long long number;
+    Number number;
     Type type;
     Function *function;
     Var *var;
@@ -323,6 +323,7 @@ not_expr:
         {
             Expr *zero = new_expr(EXPR_LITERAL, at(@1));
             $$ = new_operator(EXPR_SUB, at(@1), zero, $2);
+            $2->negated = $2->kind == EXPR_LITERAL;
         }
     | NOR not_expr          /* in front of a value, !! is ! twice */
         {
@@ -343,7 +344,8 @@ simple:
     | NUMBER
         {
             $$ = new_expr(EXPR_LITERAL, at(@1));
-            $$->value = $1;
+            $$->value = $1.value;
+            $$->typed = $1.typed;
         }
     | call
     | '(' expr ')'

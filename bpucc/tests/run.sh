@@ -10,6 +10,7 @@
 #   //status: 0      its exit status
 # Each one runs on all four machines, and so does its listing (bpucc -S), which
 # may only use the instructions that the machine has.
+# The programs in examples must also answer -h and -V.
 # tests/bad/*.bit must be refused with the message after //error:
 bpucc=$1 bitrun=$3
 cd "$2" || exit 1
@@ -81,6 +82,11 @@ for file in examples/*.bit; do
         count=$((count + 1))
         "$bpucc" -m $machine -o "$work/program" "$file" \
             || problem "$file" "($machine) did not compile"
+        # These two need no switches and no values.
+        "$work/program" -h | grep -q "^usage: $work/program" \
+            || problem "$file" "($machine) has no -h"
+        "$work/program" -V | grep -q "^made by bpucc [0-9.]*, -m $machine\$" \
+            || problem "$file" "($machine) has no -V"
         "$bpucc" -S -m $machine -o "$work/listing" "$file" \
             || problem "$file" "($machine) no listing"
         check_instructions "$file" $machine

@@ -7,6 +7,12 @@
 
 typedef struct { int line, column; } Pos;
 
+/* A number in the program, and how it was typed: 42, 0x2a or 0b101010. */
+typedef struct { long long value; const char *typed; } Number;
+
+/* How wide something has to be, and the number that needs it. 0: no number. */
+typedef struct { int bits; const char *typed; } Need;
+
 typedef enum {
     TYPE_VOID, TYPE_BIT, TYPE_SIMD, TYPE_INT, TYPE_SIMD_INT
 } Type;
@@ -51,6 +57,10 @@ typedef struct Expr {
     ExprKind kind;
     Pos pos;
     long long value;            /* EXPR_LITERAL */
+    const char *typed;          /* and how it was typed; NULL for true, false,
+                                   and what the compiler added */
+    int negated;                /* there is a - in front of it */
+    struct Expr *next_literal;  /* see 'literals' */
     Kind kind_of_value;         /* a bit or an int? filled in by check.c */
     int in_lanes;               /* EXPR_CALL: run this one in every lane */
     int reads_lanes;            /* EXPR_CALL: a getbit() or getint() for every
@@ -134,6 +144,7 @@ char *pool_string(const char *text, size_t length);
 void pool_free(void);
 
 Expr *new_expr(ExprKind kind, Pos pos);
+extern Expr *literals;          /* all of them, the last one first */
 Expr *new_operator(ExprKind kind, Pos pos, Expr *left, Expr *right);
 Stmt *new_stmt(StmtKind kind, Pos pos);
 
@@ -145,6 +156,8 @@ void error_at(Pos pos, const char *format, ...);
 extern int error_count;
 extern int uses_simd;           /* the word simd is in the program */
 extern int uses_int;            /* and so is a number */
+extern Need int_need;           /* filled in by check.c */
+void put_source_line(int number, FILE *out);
 
 /* check.c: the rules a grammar does not express. */
 Function *find_function(Function *program, const char *name);

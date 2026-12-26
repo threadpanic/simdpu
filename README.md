@@ -98,8 +98,28 @@ Looking halfway turned a certainty into a coin.
 | choose the width of `int` | `./a.out -int 16` | `./a.out -int 16` |
 | choose the width of `qunsigned` | | `./a.out -int 16 -qunsigned 4` |
 | parameters of `main` | `./a.out 1 0` | `./a.out 1 0` |
+| what does it need, and who made it? | `./a.out -h`, `-V` | `./a.out -h`, `-V` |
 
-The switches come before the parameters. A program made by `bpucc` reads its input from
+The switches come before the parameters. `-h` and `-V` may stand anywhere, and the program
+answers them without running:
+
+```console
+$ qpucc factor.qc
+$ ./a.out -h
+usage: ./a.out [-n times] -int 32 -qunsigned 4 n a
+  -n times      run it that often, 1 to 1000000, and count the answers
+  -int 32       how many bits an int has, 6 to 64
+  -qunsigned 4  how many qbits a qunsigned has, 1 to 20 and fewer
+                than an int has bits
+  n             a number
+  a             a number
+  -h            show this help
+  -V            show which compiler made this
+$ ./a.out -V
+made by qpucc 0.2.9, -m ideal
+```
+
+A program made by `bpucc` reads its input from
 the keyboard or a pipe. Its exit status is 0 when `main` returns `true`, 1 when it
 returns `false`, and 2 when something is wrong with the input or a switch, when it
 divides by zero, or when an index is outside its array. For a program made by `qpucc`
@@ -155,7 +175,7 @@ simulator does the lanes one after the other.
 ## Looking at the instructions
 
 `-S` shows the program as instructions for an imagined machine, much as you would
-look at PTX. For the quantum language each piece has its source line above it:
+look at PTX. Each piece has its source line above it:
 
 ```console
 $ qpucc -S hello.qc
@@ -229,7 +249,7 @@ which is twice ours. Arithmetic on a `qunsigned` is microcode too, on every mach
   answer in a fresh qubit. When it stands in an `if`, those helpers are undone after
   the block. When you keep the answer in a variable, it stays entangled with what it
   came from. See [Grammar.md](Grammar.md).
-- **It is young.** This is version 0.2.7. The tests cover both compilers on all
+- **It is young.** This is version 0.2.9. The tests cover both compilers on all
   machines, on Linux, but the languages can still change.
 
 For real work with quantum computers there are CUDA-Q, OpenQASM and Qiskit. This

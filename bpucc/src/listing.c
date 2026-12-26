@@ -37,6 +37,9 @@
    Both letters can go together: viadd adds in every lane. iany asks about all
    bits of all lanes, and viany gives every lane its own answer.
 
+   .int 8, 100 also says that an int needs at least 8 bits, because the program has
+   a 100 in it. A line of the program stands above what was made of it.
+
    Which of nand, nor, not, and, or appear depends on the machine. */
 #include "ast.h"
 
@@ -49,6 +52,7 @@ static int place_count, label_count;
 static int in_lanes;            /* writing the copy for all lanes */
 static int wide;                /* the next instruction works on all lanes */
 static int on_int;              /* and on int instead of bit */
+static int line, shown_line;    /* of the program: this one, and the last shown */
 
 static Operand constant(long long value)
 {
@@ -90,9 +94,19 @@ static void put_operand(Operand x)
     }
 }
 
+static void show_line(void)
+{
+    if (line == shown_line)
+        return;
+    shown_line = line;
+    fprintf(out, "\n; line %d: ", line);
+    put_source_line(line, out);
+}
+
 static void put_name(const char *name)
 {
     int before = wide + on_int;
+    show_line();
     fprintf(out, "    %s%s%-*s ", wide ? "v" : "", on_int ? "i" : "",
             6 - before, name);
 }
@@ -421,6 +435,7 @@ static void put_statements(Stmt *stmt)
         int start, end;
         Operand x;
 
+        line = stmt->pos.line;
         switch (stmt->kind) {
         case STMT_DECLARE:
         case STMT_ASSIGN:
@@ -448,6 +463,7 @@ static void put_statements(Stmt *stmt)
                 put_operand(x);
                 fputc('\n', out);
             } else {
+                show_line();
                 fputs("    ret\n", out);
             }
             break;
@@ -471,10 +487,12 @@ static void put_statements(Stmt *stmt)
             put_statements(stmt->start);
             start = new_label();
             end = new_label();
+            show_line();
             put_label(start);
             x = put_expr(stmt->expr, NULL, 0);
             put_jump0(x, end);
             put_statements(stmt->body);
+            line = stmt->pos.line;
             put_statements(stmt->step);
             put_jump(start);
             put_label(end);
@@ -485,8 +503,10 @@ static void put_statements(Stmt *stmt)
         case STMT_DO:
             start = new_label();
             end = new_label();
+            show_line();
             put_label(start);
             put_statements(stmt->body);
+            line = stmt->expr->pos.line;
             x = put_expr(stmt->expr, NULL, 0);
             put_jump0(x, end);
             put_jump(start);
@@ -504,7 +524,10 @@ static void put_function(Function *f)
     current = f;
     place_count = 0;
     returns_simd = in_lanes || is_simd_type(f->type);
-    fprintf(out, "\n%s%s:", f->name, in_lanes ? ".simd" : "");
+    line = f->pos.line;
+    shown_line = 0;
+    show_line();
+    fprintf(out, "%s%s:", f->name, in_lanes ? ".simd" : "");
     for (const Var *p = f->params; p; p = p->next) {
         fputs(p == f->params ? " " : ", ", out);
         fputs(is_int_type(p->type) ? "int " : "", out);
@@ -513,8 +536,11 @@ static void put_function(Function *f)
     }
     fputc('\n', out);
     put_statements(f->body);
-    if (f->type == TYPE_VOID)
+    if (f->type == TYPE_VOID) {
+        line = f->end.line;
+        show_line();
         fputs("    ret\n", out);
+    }
 }
 
 void list_program(Function *program, Machine which, FILE *file)
@@ -531,7 +557,11 @@ void list_program(Function *program, Machine which, FILE *file)
     if (uses_simd)
         fputs("\n    .simd\n", out);
     if (uses_int)
-        fputs(uses_simd ? "    .int\n" : "\n    .int\n", out);
+        fputs(uses_simd ? "    .int" : "\n    .int", out);
+    if (int_need.bits)
+        fprintf(out, " %d, %s", int_need.bits, int_need.typed);
+    if (uses_int)
+        fputc('\n', out);
     for (Function *f = program; f; f = f->next) {
         put_function(f);
         in_lanes = f->lanes_too;

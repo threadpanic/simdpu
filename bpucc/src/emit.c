@@ -901,6 +901,43 @@ static void emit_head(const Function *f)
     fputc(')', out);
 }
 
+/* The answers to -h and -V. They come before everything else, so they also work
+   without the switches and values that the program needs. */
+static void emit_help(const Function *f)
+{
+    fputs("    for (int i = 1; i < argc; i++) {\n"
+          "        if (!strcmp(argv[i], \"-V\")) {\n", out);
+    fprintf(out, "            puts(\"made by bpucc %s, -m %s\");\n",
+            BPUCC_VERSION, machine->name);
+    fputs("            return 0;\n"
+          "        }\n"
+          "        if (!strcmp(argv[i], \"-h\")) {\n"
+          "            printf(\"usage: %s", out);
+    if (uses_simd)
+        fputs(" [-simd 8]", out);
+    if (uses_int)
+        fprintf(out, " -int %d", int_need.bits > 32 ? 64 : 32);
+    for (const Var *p = f->params; p; p = p->next)
+        fprintf(out, " %s", p->name);
+    fputs("\\n\", argv[0]);\n"
+          "            puts(\"", out);
+    if (uses_simd)
+        fputs("  -simd 8       how many lanes a simd has, 1 to 1024"
+              " (default: 1)\\n\"\n                 \"", out);
+    if (uses_int)
+        fprintf(out, "  -int %d       how many bits an int has, %d to 64\\n\"\n"
+                "                 \"", int_need.bits > 32 ? 64 : 32,
+                int_need.bits ? int_need.bits : 1);
+    for (const Var *p = f->params; p; p = p->next)
+        fprintf(out, "  %-12s  %s\\n\"\n                 \"", p->name,
+                p->type == TYPE_BIT ? "0 or 1" : "a number");
+    fputs("  -h            show this help\\n\"\n"
+          "                 \"  -V            show which compiler made this\");\n"
+          "            return 0;\n"
+          "        }\n"
+          "    }\n", out);
+}
+
 /* C's own main: reads the parameters from the command line, and turns the
    bit that comes back into an exit status. For a shell 0 means "it worked",
    so true becomes 0 and false becomes 1. */
@@ -913,6 +950,7 @@ static void emit_c_main(const Function *f)
         count++;
         bits += p->type == TYPE_BIT;
     }
+    emit_help(f);
     if (uses_simd)
         fputs("    lanes = take_switch(&argc, argv, \"-simd\", MAX_LANES, 1,\n"
               "        \"-simd needs the number of lanes, 1 to 1024\");\n"
@@ -926,12 +964,21 @@ static void emit_c_main(const Function *f)
         fputs("    if (!width) {\n"
               "        fprintf(stderr, \"\\nthis program uses int, so choose how"
               " many bits an int has:\\n\"\n"
-              "                \"%s -int 32", out);
+              "                \"%s", out);
+        fprintf(out, " -int %d", int_need.bits > 32 ? 64 : 32);
         for (const Var *p = f->params; p; p = p->next)
             fprintf(out, " %s", p->name);
         fputs("\\n\", argv[0]);\n"
               "        return 2;\n"
               "    }\n", out);
+        /* A number that gets cut off would give wrong answers in silence. */
+        if (int_need.bits > 1)
+            fprintf(out, "    if (width < %d) {\n"
+                    "        fprintf(stderr, \"\\n%s does not fit in an int of"
+                    " %%d bit%%s, use -int %d or more\\n\",\n"
+                    "                width, width == 1 ? \"\" : \"s\");\n"
+                    "        return 2;\n"
+                    "    }\n", int_need.bits, int_need.typed, int_need.bits);
     }
     if (!uses_simd)
         fputs("    if (argc > 1 && !strcmp(argv[1], \"-simd\"))\n"

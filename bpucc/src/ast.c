@@ -38,11 +38,17 @@ void pool_free(void)
     }
 }
 
+Expr *literals;
+
 Expr *new_expr(ExprKind kind, Pos pos)
 {
     Expr *expr = pool_alloc(sizeof *expr);
     expr->kind = kind;
     expr->pos = pos;
+    if (kind == EXPR_LITERAL) {
+        expr->next_literal = literals;
+        literals = expr;
+    }
     return expr;
 }
 

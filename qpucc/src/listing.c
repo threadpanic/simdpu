@@ -390,6 +390,15 @@ static void put_gate(const Gate *gate)
     on_int = 0;
 }
 
+/* '.int 8, 100' says that an int needs at least 8 bits, because of the 100. */
+static void put_need(const char *directive, Need need)
+{
+    fputs(directive, out);
+    if (need.bits)
+        fprintf(out, " %d, %s", need.bits, need.typed);
+    fputc('\n', out);
+}
+
 void list_gates(Machine which, FILE *file)
 {
     static const char *const names[] = {
@@ -404,9 +413,9 @@ void list_gates(Machine which, FILE *file)
     if (uses_simd)
         fputs("\n    .simd\n", out);
     if (uses_int)
-        fputs(uses_simd ? "    .int\n" : "\n    .int\n", out);
+        put_need(uses_simd ? "    .int" : "\n    .int", int_need);
     if (uses_qunsigned)
-        fputs("    .qunsigned\n", out);
+        put_need("    .qunsigned", qunsigned_need);
     if (which != MACHINE_IDEAL) {
         fputs("; angles are counted as in physics books: twice ours\n", out);
         narrow_helpers = make_helpers(ONE);

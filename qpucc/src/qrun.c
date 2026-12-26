@@ -5,6 +5,19 @@
 #include <stdlib.h>
 #include <string.h>
 
+static void usage(FILE *file)
+{
+    fputs("usage: qrun [-n times] [-simd lanes] [-int bits] [-qunsigned"
+          " qbits]\n"
+          "            program.s [parameters]\n"
+          "  -n times     run it that often (1 to 1000000) and count\n"
+          "  -simd lanes  how many lanes it has (1 to 1024, or else 1)\n"
+          "  -int bits    how many bits an int has (1 to 64)\n"
+          "  -qunsigned qbits  how many qbits a qunsigned has (1 to 20)\n"
+          "  -h           show this help\n"
+          "  -V           show the version\n", file);
+}
+
 /* Read the whole file. Returns NULL when it is not a text. */
 static char *read_text(FILE *file)
 {
@@ -38,16 +51,13 @@ int main(int argc, char **argv)
 
     if (!read_switches(&argc, argv, &switches))
         return 1;
-    if (argc < 2) {
-        fputs("usage: qrun [-n times] [-simd lanes] [-int bits] [-qunsigned"
-              " qbits]\n"
-              "            program.s [parameters]\n"
-              "  -n times     run it that often (1 to 1000000) and count\n"
-              "  -simd lanes  how many lanes it has (1 to 1024, or else 1)\n"
-              "  -int bits    how many bits an int has (1 to 64)\n"
-              "  -qunsigned qbits  how many qbits a qunsigned has (1 to 20)\n",
-              stderr);
-        return 1;
+    if (switches.version) {
+        puts("qrun " QPUCC_VERSION);
+        return 0;
+    }
+    if (switches.help || argc < 2) {
+        usage(switches.help ? stdout : stderr);
+        return !switches.help;
     }
     file = strcmp(argv[1], "-") ? fopen(argv[1], "r") : stdin;
     if (!file) {

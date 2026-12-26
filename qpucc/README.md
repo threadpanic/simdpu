@@ -44,7 +44,9 @@ The rest is ordinary work, with the same instructions as `bpucc -S` writes: `set
 `nand`, `nor`, `not`, `and`, `or` for bits, and with an `i` in front (`iset`, `iand`,
 `iadd`, `iless`) for ints. `print "text", [a]` is a `printf`, and `arg [x]` takes the next
 value from the command line. The line `.int` says that a program has ints, and their
-width is not in the list either: `build/qrun -int 16 program.s`.
+width is not in the list either: `build/qrun -int 16 program.s`. `.int 8, 100` also says
+that it needs at least 8 bits, because there is a 100 in the program. `.qunsigned` can say
+the same.
 
 The line `.qunsigned` says that it has numbers in superposition:
 `build/qrun -int 16 -qunsigned 4 program.s`. `iset0`, `iturn`, `iflip` and `ilook` work on

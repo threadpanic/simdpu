@@ -17,8 +17,13 @@ int error_count;
 int uses_simd;
 int uses_int;
 int uses_qunsigned;
+Need int_need, qunsigned_need;
 int quiet;
 static const char *source_name;
+static const char *const machines[] = {
+    [MACHINE_IDEAL] = "ideal", [MACHINE_IBM] = "ibm",
+    [MACHINE_IONQ] = "ionq", [MACHINE_QUANTINUUM] = "quantinuum"
+};
 
 extern const char machine_text[];       /* run.h and run.c, see CMakeLists */
 
@@ -39,18 +44,19 @@ void error_at(Pos pos, const char *format, ...)
 static void usage(FILE *file)
 {
     fputs("usage: qpucc [-S] [-m machine] [-o output] program.qc\n"
-          "  -o output    name of the result (default: a.out)\n"
-          "  -S           write a list of machine instructions instead of a\n"
-          "               program (default: to the screen; qrun can run it)\n"
-          "  -m ideal     a machine with set0, turn, flip and look (default)\n"
-          "  -m ibm, -m ionq, -m quantinuum\n"
-          "               the kind of instructions those machines have\n"
-          "  -h           show this help\n"
-          "  -V           show the version\n"
+          "  -o output      name of the result (default: a.out)\n"
+          "  -S             write a list of machine instructions instead of a\n"
+          "                 program (default: to the screen; qrun can run it)\n"
+          "  -m ideal       the textbook: only set0, turn, flip and look (default)\n"
+          "  -m ibm         an ice-cold chip: a qbit can only meet its neighbours (cz)\n"
+          "  -m ionq        a row of floating atoms and lasers: any two can meet (zz)\n"
+          "  -m quantinuum  atoms that travel to meet (zz), and turn in one pulse (u1q)\n"
+          "  -h             show this help\n"
+          "  -V             show the version\n"
           "The result runs once. With './a.out -n 1000' it runs 1000 times and\n"
           "counts the answers. './a.out -simd 8' gives 'simd' 8 lanes; without\n"
           "that there is one, './a.out -int 32' gives an int 32 bits, and\n"
-          "'-qunsigned 4' a qunsigned 4 qbits.\n"
+          "'-qunsigned 4' a qunsigned 4 qbits. './a.out -h' shows what it needs.\n"
           "The C compiler is 'cc', or what the variable CC says.\n", file);
 }
 
@@ -115,6 +121,11 @@ static int write_c(Machine machine, FILE *out)
           "    Switches switches;\n"
           "    if (!read_switches(&argc, argv, &switches))\n"
           "        return 1;\n"
+          "    if (switches.version) {\n", out);
+    fprintf(out, "        puts(\"made by qpucc %s, -m %s\");\n",
+            QPUCC_VERSION, machines[machine]);
+    fputs("        return 0;\n"
+          "    }\n"
           "    return run_listing(listing, argv[0], &switches, argc - 1, argv + 1);\n"
           "}\n", out);
     fclose(listing);
@@ -173,10 +184,6 @@ static int same_file(const char *a, const char *b)
 
 int main(int argc, char **argv)
 {
-    static const char *const machines[] = {
-        [MACHINE_IDEAL] = "ideal", [MACHINE_IBM] = "ibm",
-        [MACHINE_IONQ] = "ionq", [MACHINE_QUANTINUUM] = "quantinuum"
-    };
     const char *output = NULL;
     int machine = MACHINE_IDEAL, only_list = 0, option, result;
 

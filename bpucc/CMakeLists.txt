@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(bpucc VERSION 0.2.7 LANGUAGES C)
+project(bpucc VERSION 0.2.9 LANGUAGES C)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
@@ -28,6 +28,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 add_executable(bitrun tests/bitrun.c)      # runs a list of instructions
+target_compile_definitions(bitrun PRIVATE BPUCC_VERSION="${PROJECT_VERSION}")
 
 include(GNUInstallDirs)
 install(TARGETS bpucc bitrun RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

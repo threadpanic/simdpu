@@ -359,6 +359,9 @@ static int check_quantum(Expr *expr)
 
     expr->from_right = !is_quantum(a->type);
     expr->type = TYPE_QUNSIGNED;
+    if (expr->kind == EXPR_ADD || expr->kind == EXPR_SUB
+        || expr->kind == EXPR_EQUAL)
+        a->beside_quantum = b->beside_quantum = 1;
     switch (expr->kind) {
     case EXPR_ADD:
         return 1;
@@ -806,6 +809,40 @@ static void check_recursion(Function *f)
     f->visit = DONE;
 }
 
+/* How many bits does this number need? 42 is an amount, and an int also has a bit
+   for the sign. 0x2a and 0b101010 say themselves which bits they want. */
+static int bits_needed(const Expr *number, int has_sign)
+{
+    unsigned long long value = (unsigned long long)number->value;
+    int is_amount = number->typed[1] != 'x' && number->typed[1] != 'b';
+    int bits = 0;
+
+    if (is_amount && number->negated && value)
+        value--;                /* -128 is as wide as 127 */
+    for (; value; value >>= 1)
+        bits++;
+    bits += is_amount && has_sign;
+    return bits ? bits : 1;
+}
+
+/* The width is chosen when the program runs, so all we can do here is to find out
+   which number needs the most. */
+static void make_room(Need *need, const Expr *number, int has_sign, int most)
+{
+    int bits = bits_needed(number, has_sign);
+
+    if (bits > most)
+        error_at(number->pos, "%s does not fit in %s, which has at most %d %s",
+                 number->typed, has_sign ? "an int" : "a qunsigned", most,
+                 has_sign ? "bits" : "qbits");
+    else if (bits >= need->bits) {
+        char *typed = pool_alloc(strlen(number->typed) + 2);
+        *typed = '-';
+        strcpy(typed + number->negated, number->typed);
+        *need = (Need){ bits, typed };
+    }
+}
+
 void check_program(Function *program)
 {
     Function *last = program, *start;
@@ -831,4 +868,11 @@ void check_program(Function *program)
     for (Var *p = start ? start->params : NULL; p; p = p->next)
         if (p->type != TYPE_BIT && p->type != TYPE_INT)
             error_at(p->pos, "'main' only takes a plain bit or int");
+    for (const Expr *number = literals; number; number = number->next_literal)
+        if (!number->typed)
+            continue;
+        else if (number->type == TYPE_QUNSIGNED || number->beside_quantum)
+            make_room(&qunsigned_need, number, 0, 20);
+        else if (number->type == TYPE_INT)
+            make_room(&int_need, number, 1, 64);
 }

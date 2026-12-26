@@ -8,7 +8,7 @@
 # In the programs in tests/numbers nothing is left to chance: one run must show
 # what is after //output: and end with the exit status after //status:, or 0.
 # The programs in examples are also made into an a.out, and run in the way that
-# the first ./a.out in their comments says.
+# the first ./a.out in their comments says. They must also answer -h and -V.
 # tests/undo/*.qc is written for each machine, and then undone by the ideal
 # instructions in the .s file next to it. If a machine's instructions do what
 # they should, every qbit is 0 again, always.
@@ -66,6 +66,11 @@ for machine in $machines; do
             && "$work/program" $with > /dev/null \
             && "$work/program" -n 10 $with > /dev/null \
             || problem "$file" "($machine) did not run"
+        # These two need no switches and no values.
+        "$work/program" -h | grep -q "^usage: $work/program \[-n times\]" \
+            || problem "$file" "($machine) has no -h"
+        "$work/program" -V | grep -q "^made by qpucc [0-9.]*, -m $machine\$" \
+            || problem "$file" "($machine) has no -V"
     done
 done
 

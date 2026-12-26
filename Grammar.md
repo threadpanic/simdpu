@@ -193,8 +193,13 @@ together: they are one number, and they may touch each other.
   everything goes from left to right: the first `i` is still the old one.
 - **0 and 1 can be both**, and what they are used for decides. Where nothing decides,
   as in a `printf`, they are bits.
-- A number in the program that is wider than the `int` loses its highest bits. A
-  number that is typed in has to fit, or the program stops.
+- **A number in the program has to fit.** If it does not, the program stops before it does
+  anything, and says how wide an `int` has to be. A number like `100` is an amount, and
+  needs room for the sign too, so it fits from `-int 8`. A number like `0xff` or `0b1010`
+  is a row of bits, and only needs room for those: with `-int 8`, `0xff` is -1. This is
+  about the numbers in the program text. A sum that gets too big still loses its highest
+  bits.
+- A number that is typed in when the program runs has to fit too, or the program stops.
 
 ### What the `int` instructions are made of
 
@@ -403,6 +408,8 @@ name is C's `unsigned` with a q.
 - **`qunsigned x = n;`** starts as the number `n`. **`qunsigned x = turn(0, 45.0d);`** is
   all numbers at once, because `turn` turns every digit.
 - **`look(x)`** gives an `int`. That needs one bit more than `x` has, for the sign.
+- **A number in the program has to fit here too,** if it stands next to a `qunsigned` or
+  becomes one. There is no sign, so `15` fits in 4 qbits and `20` does not.
 - **The five operators, `==` and `!=`** ask without looking. The answer of `x == 5` is a
   `qbit`, and so is that of `any(x)` and `all(x)`. So `if (x == 5) { ... }` happens where
   `x` is 5, and `if (any(x && (1 << i))) { ... }` where digit `i` of `x` is 1.

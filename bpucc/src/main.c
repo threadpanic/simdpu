@@ -15,6 +15,7 @@
 
 int error_count;
 int uses_simd, uses_int;
+Need int_need;
 static Machine machine = MACHINE_BOOL;
 static const char *source_name;
 
@@ -46,6 +47,7 @@ static void usage(FILE *file)
           "The number of lanes of 'simd' is chosen when the program runs:\n"
           "./a.out -simd 8. Without that there is one lane. A program\n"
           "with 'int' has to be told how many bits that has: ./a.out -int 16.\n"
+          "What a program needs, it tells you itself: ./a.out -h.\n"
           "The C compiler is 'cc', or what the variable CC says.\n", file);
 }
 
@@ -53,6 +55,23 @@ static int fail(const char *what)
 {
     fprintf(stderr, "bpucc: %s: %s\n", what, strerror(errno));
     return 1;
+}
+
+/* Write line 'number' of the program, without the spaces in front. */
+void put_source_line(int number, FILE *out)
+{
+    int line = 1, c, started = 0;
+
+    rewind(yyin);
+    while ((c = getc(yyin)) != EOF && line <= number) {
+        if (line == number && c != '\n' && c != '\r'
+            && (started || (c != ' ' && c != '\t'))) {
+            putc(c, out);
+            started = 1;
+        }
+        line += c == '\n';
+    }
+    putc('\n', out);
 }
 
 /* Returns 0 when everything was written. */
@@ -188,13 +207,12 @@ int main(int argc, char **argv)
     result = yyparse();
     if (result == 0 && error_count == 0)
         check_program(program);
-    fclose(yyin);
-    yylex_destroy();
-
     if (result || error_count)
         result = 1;
     else
         result = writer ? write_text(writer, output) : compile(output);
+    fclose(yyin);
+    yylex_destroy();
     pool_free();
     return result;
 }

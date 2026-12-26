@@ -1,0 +1,9 @@
+//int: 6
+//output:
+//status: 2
+// 100 needs 8 bits. Cut off it would be -28, and the loop would never start. So the
+// program does not start.
+void main() {
+    printf("start ");
+    for (int n = 2; n < 100; n++) { putint(n); }
+}

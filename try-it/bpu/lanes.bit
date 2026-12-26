@@ -1,0 +1,25 @@
+// simd: one instruction, many lanes. Compile this and run it with 8 lanes:
+//
+//     echo 11110000 11001100 10101010 | ./a.out -simd 8
+//
+// The three lines are all eight neighbourhoods, from 111 to 000, one in each
+// lane. So 'rule' answers all eight at once, and the answer is its own number:
+// 01101110 is 110.
+
+bit not(bit a)        { return a ~~ a; }
+bit and(bit a, bit b) { return not(a ~~ b); }
+bit or(bit a, bit b)  { return not(a) ~~ not(b); }
+
+// The same rule as in rule110.bit. It knows nothing about lanes.
+bit rule(bit left, bit me, bit right) {
+    return and(or(me, right), and(left, me) ~~ right);
+}
+
+bit main() {
+    simd bit left = getbit();
+    simd bit me = getbit();
+    simd bit right = getbit();
+
+    putbit(rule(left, me, right));
+    return true;
+}

@@ -89,24 +89,35 @@ Ask for the instructions, for a machine that has NAND and nothing else:
 $ bpucc -S -m nand and.bit
 ; machine: nand
 
+; line 1: bit not(bit b) {
 not: [b]
+
+; line 2: return b ~~ b;
     nand   [.1], [b], [b]
     ret    [.1]
 
+; line 5: bit and(bit a, bit b) {
 and: [a], [b]
+
+; line 6: return not(a ~~ b);
     nand   [.2], [a], [b]
     call   [.1], not, [.2]
     ret    [.1]
 
+; line 9: bit main(bit a, bit b) {
 main: [a], [b]
+
+; line 10: printf("%b and %b = %b\n", a, b, and(a, b));
     call   [.1], and, [a], [b]
     print  "%b and %b = %b\n", [a], [b], [.1]
+
+; line 11: return true;
     ret    1
 ```
 
-It is your program, line for line. A name between `[ ]` is a place for one bit, and
-those with a dot are the ones the compiler needed for itself. Try `-m nor`, and see
-the same program on a machine that has never heard of NAND.
+It is your program, with each line above what was made of it. A name between `[ ]` is a
+place for one bit, and those with a dot are the ones the compiler needed for itself. Try
+`-m nor`, and see the same program on a machine that has never heard of NAND.
 
 ## A conversation
 
@@ -340,6 +351,14 @@ $ ./a.out -int 16
 Try it with `-int 8`. The biggest number is then 127, and 86 + 43 does not fit any more.
 It becomes a negative number, and the program stops because there is no such place. An
 index is always checked.
+
+With `-int 6` it does not even start, because the 100 in the program does not fit:
+
+```console
+$ ./a.out -int 6
+
+100 does not fit in an int of 6 bits, use -int 8 or more
+```
 
 `sort.bit` sorts eight numbers, with a function that gets the array itself:
 

@@ -1,0 +1,9 @@
+// Run it with a bit: ./a.out 1
+bit not(bit b) {
+    return b ~~ b;
+}
+
+bit main(bit b) {
+    printf("not %b = %b\n", b, not(b));
+    return true;
+}

@@ -449,14 +449,30 @@ int main(int argc, char **argv)
     static Value args[20];
     Value result;
     char line[WIDTH], *rest = line;
-    int gave, first = 2, given = 0, uses_int = 0;
-    FILE *file = argc > 1 ? fopen(argv[1], "r") : NULL;
+    int gave, first = 2, given = 0, uses_int = 0, needed = 0;
+    char why[80] = "";
+    const char *usage =
+        "usage: bitrun listing [-simd lanes] [-int width] [parameters]\n";
+    FILE *file;
 
+    if (argc > 1 && !strcmp(argv[1], "-h")) {
+        fputs(usage, stdout);
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "-V")) {
+        puts("bitrun " BPUCC_VERSION);
+        return 0;
+    }
+    file = argc > 1 ? fopen(argv[1], "r") : NULL;
     if (!file) {
-        fputs("usage: bitrun listing [-simd lanes] [-int width] [parameters]\n", stderr);
+        fputs(usage, stderr);
         return 3;
     }
     while (line_count < MAX_LINES && fgets(lines[line_count], WIDTH, file)) {
+        /* A comment may be longer than we have room for. */
+        if (lines[line_count][0] == ';' && !strchr(lines[line_count], '\n'))
+            for (int c; (c = getc(file)) != EOF && c != '\n';)
+                ;
         lines[line_count][strcspn(lines[line_count], "\n")] = '\0';
         if (line_count == 0 && lines[0][0] != ';') {
             fprintf(stderr, "bitrun: %s is not a list of instructions from"
@@ -476,12 +492,20 @@ int main(int argc, char **argv)
     }
     if (lanes < 1 || lanes > MAX_LANES)
         stop("-simd needs the number of lanes, 1 to 1024");
-    for (int i = 0; i < line_count; i++)
-        uses_int = uses_int || !strcmp(lines[i], "    .int");
+    for (int i = 0; i < line_count && !uses_int; i++)
+        if (!strncmp(lines[i], "    .int", 8)) {
+            uses_int = 1;
+            sscanf(lines[i] + 8, "%d, %79s", &needed, why);
+        }
     if (uses_int && !given)
         stop("this list uses int, so choose how many bits an int has: -int 32");
     if (given && (width < 1 || width > 64))
         stop("-int needs the number of bits in an int, 1 to 64");
+    if (given && width < needed) {
+        fprintf(stderr, "\n%s does not fit in an int of %d bit%s, use -int %d or"
+                " more\n", why, width, width == 1 ? "" : "s", needed);
+        return 2;
+    }
     if (argc - first > 20)
         stop("too many parameters");
     /* The function's own line says which ones are ints. */

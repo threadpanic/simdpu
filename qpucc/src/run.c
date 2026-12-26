@@ -848,19 +848,30 @@ static char *read_text(Instruction *in, char *line)
     return from;
 }
 
+/* How wide an int or a qunsigned has to be, and the number in the program that
+   needs it. */
+typedef struct { int bits; const char *why; } Need;
+static Need int_need, digits_need;
+
 static int read_directive(const char *word)
 {
-    if (strcmp(word, ".simd") == 0)
-        has_lanes = 1;
-    else if (strcmp(word, ".int") == 0)
-        has_ints = 1;
-    else if (strcmp(word, ".qunsigned") == 0)
-        has_digits = 1;
-    else
+    static const char blank[] = " \t\r\n,";
+    int is_int = !strcmp(word, ".int"), is_qunsigned = !strcmp(word, ".qunsigned");
+    char *bits, *why;
+
+    if (strcmp(word, ".simd") && !is_int && !is_qunsigned)
         return 0;
-    if (strtok(NULL, " \t\r\n,"))
+    bits = strtok(NULL, blank);
+    why = bits ? strtok(NULL, blank) : NULL;
+    if (bits && !why)
         complain("this number is not part of the list, but of the command, like"
                  " -simd 8 or -int 32", "");
+    if (is_int)
+        has_ints = 1, int_need = (Need){ why ? atoi(bits) : 0, why };
+    else if (is_qunsigned)
+        has_digits = 1, digits_need = (Need){ why ? atoi(bits) : 0, why };
+    else
+        has_lanes = 1;
     return 1;
 }
 
@@ -1280,6 +1291,13 @@ int read_switches(int *argc, char **argv, Switches *switches)
     enum { KNOWN = sizeof known / sizeof *known };
     long value[KNOWN] = { 0 };
 
+    memset(switches, 0, sizeof *switches);
+    for (int i = 1; i < *argc; i++) {
+        switches->help = !strcmp(argv[i], "-h");
+        switches->version = !strcmp(argv[i], "-V");
+        if (switches->help || switches->version)
+            return 1;
+    }
     while (*argc > 1) {
         char *end = "";
         long given;
@@ -1307,23 +1325,50 @@ int read_switches(int *argc, char **argv, Switches *switches)
 }
 
 /* Show the whole command, with the names of the parameters. */
-static void show_usage(const char *name)
+static void show_usage(const char *name, FILE *file)
 {
-    fprintf(stderr, "usage: %s [-n times]", name);
+    fprintf(file, "usage: %s [-n times]", name);
     if (has_lanes)
-        fputs(" [-simd 8]", stderr);
+        fputs(" [-simd 8]", file);
     if (has_ints)
-        fputs(" -int 32", stderr);
+        fprintf(file, " -int %d", int_need.bits > 32 ? 64 : 32);
     if (has_digits)
-        fputs(" -qunsigned 4", stderr);
+        fprintf(file, " -qunsigned %d", digits_need.bits > 4 ? digits_need.bits : 4);
     for (int i = 0; i < code_count; i++)
         if (code[i].code == ARG || code[i].code == IARG)
             for (int k = 0; k < name_count; k++)
                 if (names[k].type == (code[i].code == ARG ? BIT : INT)
                     && names[k].number == code[i].place[0].number)
-                    fprintf(stderr, " %.*s", (int)strlen(names[k].name) - 2,
+                    fprintf(file, " %.*s", (int)strlen(names[k].name) - 2,
                             names[k].name + 1);
-    fputc('\n', stderr);
+    fputc('\n', file);
+}
+
+/* The answer to -h. */
+static void show_help(const char *name)
+{
+    show_usage(name, stdout);
+    puts("  -n times      run it that often, 1 to 1000000, and count the answers");
+    if (has_lanes)
+        puts("  -simd 8       how many lanes a simd has, 1 to 1024 (default: 1)");
+    if (has_ints)
+        printf("  -int %d       how many bits an int has, %d to 64\n",
+               int_need.bits > 32 ? 64 : 32, int_need.bits ? int_need.bits : 1);
+    if (has_digits)
+        printf("  -qunsigned %-2d how many qbits a qunsigned has, %d to 20 and fewer\n"
+               "                than an int has bits\n",
+               digits_need.bits > 4 ? digits_need.bits : 4,
+               digits_need.bits ? digits_need.bits : 1);
+    for (int i = 0; i < code_count; i++)
+        if (code[i].code == ARG || code[i].code == IARG)
+            for (int k = 0; k < name_count; k++)
+                if (names[k].type == (code[i].code == ARG ? BIT : INT)
+                    && names[k].number == code[i].place[0].number)
+                    printf("  %-12.*s  %s\n", (int)strlen(names[k].name) - 2,
+                           names[k].name + 1,
+                           code[i].code == ARG ? "0 or 1" : "a number");
+    puts("  -h            show this help\n"
+         "  -V            show which compiler made this");
 }
 
 /* One value from the command line. */
@@ -1344,6 +1389,17 @@ static int read_arg(const char *text, Code kind, integer *value)
     if (errno || fit((unsigned long long)*value) != *value)
         stop("this number does not fit in an int, see -int");
     return 1;
+}
+
+/* A number that gets cut off would give wrong answers in silence. */
+static int has_room(Need need, int given, const char *type, const char *unit,
+                    const char *option)
+{
+    if (given >= need.bits)
+        return 1;
+    fprintf(stderr, "%s does not fit in %s of %d %s%s, use %s %d or more\n",
+            need.why, type, given, unit, given == 1 ? "" : "s", option, need.bits);
+    return 0;
 }
 
 /* Do the switches and values fit the program? */
@@ -1369,9 +1425,14 @@ static int check_command(const char *name, const Switches *switches,
                            " many bits they have:\n"
                          : "this program uses int, so choose how many bits an int"
                            " has:\n", stderr);
-        show_usage(name);
+        show_usage(name, stderr);
         return 0;
     }
+    if ((has_ints && !has_room(int_need, switches->int_bits, "an int", "bit",
+                               "-int"))
+        || (has_digits && !has_room(digits_need, switches->digits, "a qunsigned",
+                                    "qbit", "-qunsigned")))
+        return 0;
     if (has_digits && switches->int_bits <= switches->digits) {
         fprintf(stderr, "looking at a qunsigned gives an int, and that needs one"
                 " bit more, for the sign: -int %d or more\n",
@@ -1387,7 +1448,7 @@ static int check_command(const char *name, const Switches *switches,
         }
     if (fine && wanted == arg_count)
         return 1;
-    show_usage(name);
+    show_usage(name, stderr);
     return 0;
 }
 
@@ -1416,6 +1477,7 @@ int run_listing(const char *text, const char *name, const Switches *switches,
 
     file_name = name;
     line_number = has_lanes = has_ints = has_digits = wrong = 0;
+    int_need = digits_need = (Need){ 0, NULL };
     digit_count = switches->digits ? switches->digits : 1;
     lane_count = switches->lanes ? switches->lanes : 1;
     int_bits = switches->int_bits ? switches->int_bits : 64;
@@ -1432,9 +1494,11 @@ int run_listing(const char *text, const char *name, const Switches *switches,
     for (int i = 0; i < name_count && !wrong; i++)
         if (names[i].type == LABEL && names[i].number < 0)
             complain("there is no label ", names[i].name);
-    if (!wrong && !check_command(name, switches, arg_count, args))
+    if (!wrong && switches->help)
+        show_help(name);
+    else if (!wrong && !check_command(name, switches, arg_count, args))
         wrong = 1;
-    if (!wrong)
+    else if (!wrong)
         run_program(switches->times);
     for (int i = 0; i < code_count; i++)
         free(code[i].values);

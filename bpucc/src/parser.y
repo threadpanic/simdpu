@@ -33,7 +33,7 @@ extern Function *program;       /* what yyparse() found */
 %union {
     int value;
     const char *name;
-    long long number;
+    Number number;
     Type type;
     Function *function;
     Var *var;
@@ -138,7 +138,7 @@ param:
             $$ = pool_alloc(sizeof *$$);
             $$->type = $1;
             $$->name = $2;
-            $$->size = array_size($4, at(@4));
+            $$->size = array_size($4.value, at(@4));
             $$->pos = at(@2);
         }
     ;
@@ -158,7 +158,7 @@ statement:
         {
             error_at(at(@2), "'%s' has to start with values, like %s[%lld]"
                      " = { 0 }; the ones that you leave out are 0",
-                     $2, $2, $4);
+                     $2, $2, $4.value);
             YYABORT;
         }
     | value_type NAME '[' NUMBER ']' '=' '{' arg_list '}' ';'
@@ -166,7 +166,7 @@ statement:
             $$ = new_stmt(STMT_DECLARE, at(@$));
             $$->type = $1;
             $$->assign = new_assign($2, at(@2), $8);
-            $$->assign->size = array_size($4, at(@4));
+            $$->assign->size = array_size($4.value, at(@4));
         }
     | change ';'
     | call ';'
@@ -318,6 +318,7 @@ not_expr:
         {
             Expr *zero = new_expr(EXPR_LITERAL, at(@1));
             $$ = new_operator(EXPR_SUB, at(@1), zero, $2);
+            $2->negated = $2->kind == EXPR_LITERAL;
         }
     | NOR not_expr          /* in front of a value, !! is ! twice */
         {
@@ -338,7 +339,8 @@ simple:
     | NUMBER
         {
             $$ = new_expr(EXPR_LITERAL, at(@1));
-            $$->value = $1;
+            $$->value = $1.value;
+            $$->typed = $1.typed;
         }
     | call
     | '(' expr ')'

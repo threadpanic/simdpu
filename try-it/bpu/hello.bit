@@ -1,0 +1,4 @@
+bit main() {
+    printf("Hello, world!\n");
+    return true;
+}

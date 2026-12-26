@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(qpucc VERSION 0.2.7 LANGUAGES C)
+project(qpucc VERSION 0.2.9 LANGUAGES C)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
@@ -31,6 +31,7 @@ target_link_libraries(qrun PRIVATE m)
 target_include_directories(qpucc PRIVATE src ${CMAKE_CURRENT_BINARY_DIR})
 target_compile_definitions(qpucc PRIVATE
   _POSIX_C_SOURCE=200809L QPUCC_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(qrun PRIVATE QPUCC_VERSION="${PROJECT_VERSION}")
 foreach(target qpucc qrun)
   set_target_properties(${target} PROPERTIES
     C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)

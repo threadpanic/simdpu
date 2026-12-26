@@ -36,8 +36,9 @@ memory a program needs is fixed before it runs.
   worked"; `false` becomes 1. (`emit.c`, `emit_c_main`)
 - Parameters of `main` come from the command line: `./program 1 0`, after
   `-simd 8` and `-int 16` if those are there.
-- A program that uses `int` does not run without `-int`. A constant that is too wide loses its highest
-  bits, but a number that is typed in must fit. (`emit.c`, `int_prologue`)
+- A program that uses `int` does not run without `-int`. The numbers in the program must
+  fit in that width (`check.c`, `bits_needed`), and so must a number that is typed in
+  (`emit.c`, `int_prologue`). What gets too big while calculating loses its highest bits.
 - `/` rounds towards 0. Dividing by zero stops the program with exit status 2.
 - An index outside its array stops the program with exit status 2. An array can have
   up to a million places. (`parser.y`, `array_size`)

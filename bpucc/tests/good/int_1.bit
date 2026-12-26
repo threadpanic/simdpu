@@ -1,8 +1,8 @@
 //int: 1
 //output: -1 0 1 0
 //status: 0
-// One bit is only a sign.
+// One bit is only a sign, so there is no 1: that needs two. But the bit can be 1.
 bit main() {
-    printf("%d %d %b %d\n", 1 + 0, 1 + 1, 1 + 0, 1 << 1);
+    printf("%d %d %b %d\n", 0b1 + 0, 0b1 + 0b1, 0b1 + 0, 0b1 << 0b1);
     return 1;
 }
